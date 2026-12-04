@@ -68,7 +68,7 @@ export default function VehicleWashValetPage() {
   const [showLocationModal, setShowLocationModal] = useState(false);
 
   // ─── Core Services (Multi-Select Support) ───
-  const [washTypes, setWashTypes] = useState<WashTypeItem[]>(DEFAULT_VALET_PACKAGES);
+  const [washTypes, setWashTypes] = useState<WashTypeItem[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
   const [packageViewMode, setPackageViewMode] = useState<"list" | "grid">("list");
@@ -500,6 +500,11 @@ export default function VehicleWashValetPage() {
                   <div className="py-12 flex flex-col items-center justify-center gap-2">
                     <Loader2 size={24} className="animate-spin text-[#FAD293]" />
                     <span className="text-xs text-white/50">Loading services...</span>
+                  </div>
+                ) : washTypes.length === 0 ? (
+                  <div className="py-12 rounded-2xl border border-white/10 bg-white/[0.02] flex flex-col items-center justify-center text-center gap-2">
+                    <Sparkles size={24} className="text-white/30" />
+                    <p className="text-sm font-medium text-white/60">No service is available</p>
                   </div>
                 ) : packageViewMode === "grid" ? (
                   /* ─── 2-COLUMN GRID VIEW (1 row me 2 cards) ─── */

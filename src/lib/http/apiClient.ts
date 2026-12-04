@@ -67,10 +67,11 @@ apiClient.interceptors.request.use(
         storedZone === "undefined" ||
         storedZone === "null" ||
         storedZone === "[object Object]" ||
+        storedZone === "c5b64f38-90ac-49f3-858c-d8dae5c0a53f" ||
         storedZone === "a1614dbe-4732-11ee-9702-dee6e8d77be4" ||
         storedZone.trim().length === 0
       ) {
-        storedZone = "c5b64f38-90ac-49f3-858c-d8dae5c0a53f";
+        storedZone = "b9122278-7c74-4f50-ae1b-b3a67d9f2ab2";
         localStorage.setItem("zone_id", storedZone);
       }
 

@@ -114,13 +114,8 @@ export default function AlloyServicesPageView({
             });
         }
 
-        // Fallback to static options if services not yet loaded
-        return ALLOY_SERVICE_OPTIONS.map((opt) => ({
-            id: opt.id,
-            title: opt.title,
-            description: opt.description,
-            imageUrl: null,
-        }));
+        // No static fallback: return empty array if API returns no services
+        return [];
     }, [services]);
 
     const handleContinue = async () => {
@@ -205,7 +200,18 @@ export default function AlloyServicesPageView({
                 </div>
 
                 <div className="space-y-2.5">
-                    {displayServices.map((svc) => {
+                    {loadingServices ? (
+                        <div className="p-8 rounded-2xl bg-[#141518] border border-zinc-800/90 text-center text-zinc-400 text-xs sm:text-sm">
+                            <RefreshCw className="w-6 h-6 text-[#D5A054] animate-spin mx-auto mb-2" />
+                            <span>Loading services...</span>
+                        </div>
+                    ) : displayServices.length === 0 ? (
+                        <div className="p-8 rounded-2xl bg-[#141518] border border-zinc-800/90 text-center text-zinc-400 space-y-2">
+                            <Disc className="w-8 h-8 text-zinc-600 mx-auto" />
+                            <p className="text-xs sm:text-sm font-medium text-zinc-400">No service is available</p>
+                        </div>
+                    ) : (
+                        displayServices.map((svc) => {
                         const isSelected =
                             selectedServices.includes(svc.title) ||
                             selectedServices.includes(svc.id) ||
@@ -277,7 +283,8 @@ export default function AlloyServicesPageView({
                                 </div>
                             </div>
                         );
-                    })}
+                    })
+                    )}
                 </div>
             </div>
 

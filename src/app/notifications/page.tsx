@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bell,
+  Check,
   CheckCheck,
   RefreshCw,
   Search,
@@ -31,9 +32,12 @@ import {
   markNotificationAsRead,
   markAllNotificationsAsRead,
   dismissNotification,
+  trackNotificationClick,
 } from "@/lib/service/notifications.api";
 import { formatToNumericBookingId } from "@/lib/service/bookings.api";
 import NotificationDetailModal from "@/components/NotificationDetailModal";
+import { getFCMToken, triggerDevicePushNotification } from "@/lib/firebase";
+import { updateFCMTokenToBackend } from "@/lib/auth.api";
 
 export default function NotificationsPage() {
   const router = useRouter();
@@ -44,6 +48,63 @@ export default function NotificationsPage() {
   const [isLive, setIsLive] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"all" | "unread">("all");
+  const [permissionStatus, setPermissionStatus] = useState<string>("default");
+  const [fcmToken, setFcmToken] = useState<string>("");
+  const [copiedToken, setCopiedToken] = useState(false);
+  const [isRequestingPermission, setIsRequestingPermission] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setPermissionStatus(Notification.permission);
+      const savedToken = localStorage.getItem("fcm_token") || "";
+      setFcmToken(savedToken);
+    }
+  }, []);
+
+  const handleEnableNotifications = async () => {
+    setIsRequestingPermission(true);
+    try {
+      const token = await getFCMToken(true);
+      if (token) {
+        setFcmToken(token);
+        setPermissionStatus(Notification.permission);
+        await updateFCMTokenToBackend(token);
+        triggerDevicePushNotification(
+          "Notifications Enabled!",
+          "You will now receive instant push alerts from Motor Market Club.",
+          "/notifications",
+          `welcome_${Date.now()}`,
+          true
+        );
+      } else {
+        setPermissionStatus(Notification.permission);
+      }
+    } catch (e) {
+      console.warn("Could not enable notifications:", e);
+    } finally {
+      setIsRequestingPermission(false);
+    }
+  };
+
+  const handleSendTestPush = async () => {
+    const testTitle = "MMC Test Push Notification";
+    const testBody = "Firebase push notifications are active and working!";
+    await triggerDevicePushNotification(
+      testTitle,
+      testBody,
+      "/notifications",
+      `test_${Date.now()}`,
+      true
+    );
+  };
+
+  const handleCopyToken = () => {
+    if (fcmToken) {
+      navigator.clipboard.writeText(fcmToken);
+      setCopiedToken(true);
+      setTimeout(() => setCopiedToken(false), 2000);
+    }
+  };
 
   const loadNotifications = useCallback(async (showSpinner = false) => {
     if (showSpinner) setLoading(true);
@@ -76,8 +137,8 @@ export default function NotificationsPage() {
     return () => window.removeEventListener("mmc-notifications-updated", handleUpdate);
   }, [loadNotifications, router]);
 
-  const handleMarkAllRead = () => {
-    markAllNotificationsAsRead(notifications);
+  const handleMarkAllRead = async () => {
+    await markAllNotificationsAsRead(notifications);
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnreadCount(0);
   };
@@ -122,12 +183,59 @@ export default function NotificationsPage() {
   }, [notifications]);
 
   const handleItemClick = (item: BookingNotification) => {
-    markNotificationAsRead(item.id);
+    const backendId =
+      item.backendNotificationId ||
+      (item.raw?.id ? String(item.raw.id) : undefined);
+
+    if (backendId) {
+      trackNotificationClick(backendId);
+      markNotificationAsRead(item.id, backendId);
+    } else {
+      markNotificationAsRead(item.id);
+    }
+
     setNotifications((prev) =>
       prev.map((n) => (n.id === item.id ? { ...n, read: true } : n))
     );
     setUnreadCount((prev) => Math.max(0, prev - 1));
+
+    if (
+      item.actionType === "estimate" ||
+      item.category === "estimate" ||
+      item.targetUrl?.includes("tab=estimates")
+    ) {
+      router.push(item.targetUrl || "/account?tab=estimates");
+      return;
+    }
+
+    if (
+      item.actionType === "quote" ||
+      item.actionType === "question" ||
+      item.category === "quote" ||
+      item.targetUrl?.includes("tab=quotes")
+    ) {
+      router.push(item.targetUrl || "/account?tab=quotes");
+      return;
+    }
+
+    if (item.targetUrl && !item.targetUrl.includes("bookingId=")) {
+      router.push(item.targetUrl);
+      return;
+    }
+
     setSelectedNotification(item);
+  };
+
+  const handleMarkSingleRead = async (e: React.MouseEvent, item: BookingNotification) => {
+    e.stopPropagation();
+    const backendId =
+      item.backendNotificationId ||
+      (item.raw?.id ? String(item.raw.id) : undefined);
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === item.id ? { ...n, read: true } : n))
+    );
+    setUnreadCount((prev) => (!item.read ? Math.max(0, prev - 1) : prev));
+    await markNotificationAsRead(item.id, backendId);
   };
 
   const handleDismiss = (e: React.MouseEvent, id: string) => {
@@ -190,6 +298,75 @@ export default function NotificationsPage() {
           <Calendar size={15} />
           <span>Manage Bookings</span>
         </Link>
+      </div>
+
+      {/* Firebase Push Notification Quick Status & Test Panel */}
+      <div className="mb-6 p-4 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div
+            className={`w-3 h-3 rounded-full ${
+              permissionStatus === "granted"
+                ? "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]"
+                : "bg-amber-400 animate-pulse"
+            }`}
+          />
+          <div>
+            <div className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+              <span>Push Notifications:</span>
+              <span
+                className={`uppercase tracking-wider text-[11px] px-2 py-0.5 rounded-full ${
+                  permissionStatus === "granted"
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                    : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                }`}
+              >
+                {permissionStatus === "granted" ? "Active (Granted)" : permissionStatus === "denied" ? "Blocked (Denied in Browser)" : "Not Enabled"}
+              </span>
+            </div>
+            <p className="text-[11px] text-white/50 mt-0.5">
+              {permissionStatus === "granted"
+                ? "Your browser is ready to receive instant background & foreground push notifications."
+                : "Enable push notifications to receive real-time alerts for booking updates, estimates, and messages."}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {permissionStatus !== "granted" ? (
+            <button
+              type="button"
+              onClick={handleEnableNotifications}
+              disabled={isRequestingPermission}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#FAD293] to-[#CEA46B] text-black text-xs font-bold hover:scale-105 active:scale-95 transition shadow-lg flex items-center gap-1.5"
+            >
+              <Bell size={14} />
+              <span>{isRequestingPermission ? "Requesting..." : "Enable Notifications"}</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleSendTestPush}
+                className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold border border-white/15 transition flex items-center gap-1.5"
+                title="Send a sample push to verify audio and popups"
+              >
+                <Sparkles size={13} className="text-[#FAD293]" />
+                <span>Test Push Popup</span>
+              </button>
+              {fcmToken && (
+                <button
+                  type="button"
+                  onClick={handleCopyToken}
+                  className="px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/10 text-white/80 text-xs font-medium border border-white/10 transition flex items-center gap-1.5"
+                  title="Copy FCM Device Token"
+                >
+                  <Tag size={13} />
+                  <span>{copiedToken ? "Copied Token!" : "Copy FCM Token"}</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {/* Header Banner */}
@@ -367,6 +544,18 @@ export default function NotificationsPage() {
                     </span>
 
                     <div className="flex items-center gap-2.5">
+                      {!item.read && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleMarkSingleRead(e, item)}
+                          title="Mark as read"
+                          className="px-2.5 py-1 rounded-full bg-[#FAD293]/15 hover:bg-[#FAD293]/25 border border-[#FAD293]/35 text-[#FAD293] text-[11px] font-semibold flex items-center gap-1 transition"
+                        >
+                          <Check size={11} />
+                          <span>Mark as read</span>
+                        </button>
+                      )}
+
                       {item.actionType === "quote" ? (
                         <span className="text-[#d9a85f] text-xs font-bold hover:underline flex items-center gap-0.5">
                           View Bids &gt;

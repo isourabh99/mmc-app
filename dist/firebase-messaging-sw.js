@@ -10,27 +10,37 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(clients.claim());
 });
 
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCGoZ-coUFTMUoUcAat5aQUzAu7mj8g26g",
+  authDomain: "motor-market-connect-a2eff.firebaseapp.com",
+  projectId: "motor-market-connect-a2eff",
+  storageBucket: "motor-market-connect-a2eff.firebasestorage.app",
+  messagingSenderId: "361839663402",
+  appId: "1:361839663402:web:7ad55d5dac8adcb1e96653",
+};
+
 const urlParams = new URLSearchParams(self.location.search);
 
-const rawProjectId = urlParams.get("projectId") || "";
+const rawProjectId = urlParams.get("projectId") || DEFAULT_FIREBASE_CONFIG.projectId;
 const cleanProjectId = rawProjectId
   .replace(/\.firebaseapp\.com$/i, "")
   .replace(/\.firebasestorage\.app$/i, "")
   .trim();
 
 const firebaseConfig = {
-  apiKey: urlParams.get("apiKey") || "",
-  authDomain: urlParams.get("authDomain") || (cleanProjectId ? `${cleanProjectId}.firebaseapp.com` : ""),
+  apiKey: urlParams.get("apiKey") || DEFAULT_FIREBASE_CONFIG.apiKey,
+  authDomain: urlParams.get("authDomain") || (cleanProjectId ? `${cleanProjectId}.firebaseapp.com` : DEFAULT_FIREBASE_CONFIG.authDomain),
   projectId: cleanProjectId,
-  storageBucket: urlParams.get("storageBucket") || (cleanProjectId ? `${cleanProjectId}.firebasestorage.app` : ""),
-  messagingSenderId: urlParams.get("messagingSenderId") || "",
-  appId: urlParams.get("appId") || "",
+  storageBucket: urlParams.get("storageBucket") || (cleanProjectId ? `${cleanProjectId}.firebasestorage.app` : DEFAULT_FIREBASE_CONFIG.storageBucket),
+  messagingSenderId: urlParams.get("messagingSenderId") || DEFAULT_FIREBASE_CONFIG.messagingSenderId,
+  appId: urlParams.get("appId") || DEFAULT_FIREBASE_CONFIG.appId,
 };
 
 // Initialize Firebase App only once when valid configuration exists
 if (!firebase.apps.length && firebaseConfig.apiKey && firebaseConfig.projectId) {
   try {
     firebase.initializeApp(firebaseConfig);
+    console.log("[FCM SW] firebase.initializeApp succeeded with project:", firebaseConfig.projectId);
   } catch (err) {
     console.error("[FCM SW] firebase.initializeApp error:", err);
   }
@@ -91,6 +101,79 @@ function extractImageUrlFromPayload(payload) {
   return null;
 }
 
+// Track recently shown notifications to prevent any duplicates within 60 seconds
+const seenSwNotificationKeys = new Set();
+function hasRecentlyShown(tag) {
+  if (!tag) return false;
+  if (seenSwNotificationKeys.has(tag)) return true;
+  seenSwNotificationKeys.add(tag);
+  setTimeout(() => seenSwNotificationKeys.delete(tag), 60000);
+  return false;
+}
+
+const SW_CATEGORY_ID_ROUTE_MAP = {
+  "e1fb2dae-c233-4b45-852b-8253373e06d7": "/services/alloy-wheel",
+  "dbafef35-cfa4-4757-90f4-ddbf568d5d83": "/services/bodywork",
+  "35f3a758-c66b-444e-83fb-9325a345e2db": "/car-hire",
+  "fd6a04cf-3803-4a9b-a830-6cfa9c3c48d4": "/services/Chauffeur",
+  "860791e7-ed6d-46ca-992c-1348dd4c42ad": "/emergency-assistance",
+  "b0a78f28-5281-4284-a50d-781d4592b1c4": "/services/mechanical",
+  "675fb918-9d0c-4ee5-9a0a-904b42651033": "/services/modification",
+  "5d98d5c9-509e-4ab7-859d-806174384e27": "/services/tyre-fittings",
+  "812a149b-2ccd-43ef-901a-a665f2ff78ea": "/services/valet-wash",
+};
+
+function resolveSwTargetUrl(payload, title, body) {
+  const data = payload?.data || {};
+  const explicitUrl = data.click_action || data.link || data.url || data.targetUrl || payload?.click_action || "";
+  if (explicitUrl) return explicitUrl;
+
+  const categoryId = String(data.category_id || "").trim().toLowerCase();
+  if (categoryId) {
+    return SW_CATEGORY_ID_ROUTE_MAP[categoryId] || `/services?categoryId=${encodeURIComponent(categoryId)}`;
+  }
+
+  const onTapAction = String(data.on_tap_action || "").trim().toLowerCase();
+  if (onTapAction === "quote_form") return "/services";
+  if (onTapAction === "general") return "/";
+  if (onTapAction === "estimates" || onTapAction === "estimate") {
+    const estId = data.estimate_id || data.id || data.reference_id;
+    return estId ? `/account?tab=estimates&estimateId=${encodeURIComponent(String(estId))}` : "/account?tab=estimates";
+  }
+  if (onTapAction === "quotes" || onTapAction === "my_quotes") return "/account?tab=quotes";
+  if (onTapAction === "bookings" || onTapAction === "booking") {
+    const bId = data.booking_id || data.reference_id;
+    return bId ? `/account?tab=bookings&bookingId=${encodeURIComponent(String(bId))}` : "/account?tab=bookings";
+  }
+  if (onTapAction === "wallet") return "/account?tab=wallet";
+  if (onTapAction === "profile") return "/account?tab=profile";
+
+  const lower = `${title || ""} ${body || ""} ${data.type || ""}`.toLowerCase();
+  if (lower.includes("estimate") || lower.includes("quotation")) {
+    const estId = data.estimate_id || data.id;
+    return estId ? `/account?tab=estimates&estimateId=${encodeURIComponent(String(estId))}` : "/account?tab=estimates";
+  }
+  if (lower.includes("quote") || lower.includes("bid") || lower.includes("question") || lower.includes("inquiry")) {
+    return "/account?tab=quotes";
+  }
+  if (data.booking_id) {
+    return `/account?tab=bookings&bookingId=${encodeURIComponent(String(data.booking_id))}`;
+  }
+  return "/";
+}
+
+function getStableTag(data, title, body) {
+  const idPart =
+    data?.notification_id ||
+    data?.id ||
+    data?.estimate_id ||
+    data?.post_id ||
+    data?.booking_id;
+  if (idPart) return `tag_${idPart}`.slice(0, 32);
+  const text = `${title || ""}_${body || ""}`;
+  return `tag_${text.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 28)}`;
+}
+
 // Handle background messages when website tab is closed / in background
 if (messaging) {
   messaging.onBackgroundMessage((payload) => {
@@ -109,83 +192,117 @@ if (messaging) {
       payload?.data?.message ||
       "You have a new update.";
 
-    const targetUrl =
-      payload?.data?.click_action ||
-      payload?.data?.link ||
-      payload?.data?.url ||
-      payload?.data?.targetUrl ||
-      "/account?tab=bookings";
+    const notifTag = getStableTag(payload?.data, notificationTitle, notificationBody);
+    if (hasRecentlyShown(notifTag)) {
+      console.log("[FCM SW] Duplicate suppressed by tag:", notifTag);
+      return;
+    }
+
+    const targetUrl = resolveSwTargetUrl(payload, notificationTitle, notificationBody);
 
     const imageUrl = extractImageUrlFromPayload(payload);
+
+    const notifId =
+      payload?.data?.notification_id ||
+      payload?.data?.notificationId ||
+      payload?.data?.id ||
+      payload?.data?.estimate_id ||
+      payload?.data?.booking_id ||
+      "";
 
     const notificationOptions = {
       body: notificationBody,
       icon: imageUrl || "/mmc-logo.png",
       badge: "/mmc-logo.png",
-      image: imageUrl || undefined, // Displays rich full image banner in push notification
-      tag: `fcm_${Date.now()}`,
-      renotify: true,
+      tag: notifTag,
+      renotify: false,
       vibrate: [200, 100, 200],
       data: {
         ...(payload?.data || {}),
+        notification_id: notifId,
         image: imageUrl || undefined,
         url: targetUrl,
         click_action: targetUrl,
       },
     };
 
+    // Broadcast message to active tabs
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      clients.forEach((client) => {
+        client.postMessage({
+          type: "FCM_BACKGROUND_PUSH",
+          payload: {
+            ...payload,
+            data: {
+              ...(payload?.data || {}),
+              targetUrl,
+            },
+          },
+        });
+      });
+    }).catch(() => {});
+
     return self.registration.showNotification(notificationTitle, notificationOptions);
   });
 }
 
-// Handle standard push events if sent as raw Web Push
+// Handle standard push events if sent as raw Web Push or if onBackgroundMessage did not handle it
 self.addEventListener("push", (event) => {
   if (!event.data) return;
+
   try {
-    const data = event.data.json();
+    let data;
+    try {
+      data = event.data.json();
+    } catch {
+      data = { body: event.data.text() };
+    }
     const title =
       data.notification?.title ||
       data.title ||
       data.data?.title ||
-      data.data?.notification_title;
+      data.data?.notification_title ||
+      "Motor Market Club Notification";
     const body =
       data.notification?.body ||
       data.body ||
       data.data?.body ||
-      data.data?.message;
+      data.data?.message ||
+      "";
 
-    if (title || body) {
-      const clickAction =
-        data.data?.click_action ||
-        data.data?.url ||
-        data.data?.link ||
-        data.click_action ||
-        "/account?tab=bookings";
-
-      const imageUrl = extractImageUrlFromPayload(data);
-
-      event.waitUntil(
-        self.registration.showNotification(title || "Motor Market Club", {
-          body: body || "",
-          icon: imageUrl || "/mmc-logo.png",
-          badge: "/mmc-logo.png",
-          image: imageUrl || undefined,
-          tag: `push_${Date.now()}`,
-          renotify: true,
-          vibrate: [200, 100, 200],
-          data: { url: clickAction, click_action: clickAction, image: imageUrl || undefined },
-        })
-      );
+    const notifTag = getStableTag(data.data, title, body);
+    if (hasRecentlyShown(notifTag)) {
+      return;
     }
+
+    const clickAction = resolveSwTargetUrl(data, title, body);
+
+    const imageUrl = extractImageUrlFromPayload(data);
+
+    event.waitUntil(
+      self.registration.showNotification(title, {
+        body: body || "",
+        icon: imageUrl || "/mmc-logo.png",
+        badge: "/mmc-logo.png",
+        tag: notifTag,
+        renotify: false,
+        vibrate: [200, 100, 200],
+        data: { url: clickAction, click_action: clickAction, image: imageUrl || undefined },
+      })
+    );
   } catch (e) {
     // text fallback
     const text = event.data.text();
     if (text) {
+      const notifTag = `tag_raw_${text.slice(0, 20)}`;
+      if (hasRecentlyShown(notifTag)) return;
       event.waitUntil(
         self.registration.showNotification("Motor Market Club", {
           body: text,
           icon: "/mmc-logo.png",
           badge: "/mmc-logo.png",
+          tag: notifTag,
+          renotify: false,
           data: { url: "/account?tab=bookings" },
         })
       );
@@ -197,23 +314,46 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const clickUrl =
-    event.notification.data?.click_action ||
-    event.notification.data?.link ||
-    event.notification.data?.url ||
+  const notifData = event.notification.data || {};
+  const notifId =
+    notifData.notification_id ||
+    notifData.notificationId ||
+    notifData.id ||
+    notifData.estimate_id ||
+    notifData.booking_id ||
+    "";
+
+  let clickUrl =
+    notifData.click_action ||
+    notifData.link ||
+    notifData.url ||
+    notifData.targetUrl ||
     "/account?tab=bookings";
+
+  let finalUrl = clickUrl;
+  if (notifId) {
+    const separator = finalUrl.includes("?") ? "&" : "?";
+    finalUrl = `${finalUrl}${separator}track_click=${encodeURIComponent(notifId)}`;
+  }
 
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
         if ("focus" in client) {
-          if (client.url.includes(clickUrl) || clickUrl === "/") {
-            return client.focus();
+          client.postMessage({
+            type: "FCM_NOTIFICATION_CLICKED",
+            notificationId: notifId,
+            url: clickUrl,
+          });
+          client.focus();
+          if ("navigate" in client && finalUrl && !client.url.includes(clickUrl)) {
+            client.navigate(finalUrl);
           }
+          return;
         }
       }
       if (clients.openWindow) {
-        return clients.openWindow(clickUrl);
+        return clients.openWindow(finalUrl);
       }
     })
   );

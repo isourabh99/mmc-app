@@ -184,7 +184,9 @@ export default function AlloyWheelPage() {
     useEffect(() => {
         if (typeof window === "undefined") return;
 
-        localStorage.setItem("zone_id", DEFAULT_ZONE_ID);
+        if (!localStorage.getItem("zone_id")) {
+            localStorage.setItem("zone_id", DEFAULT_ZONE_ID);
+        }
 
         const storedLat = localStorage.getItem("user_lat");
         const storedLon = localStorage.getItem("user_lon");

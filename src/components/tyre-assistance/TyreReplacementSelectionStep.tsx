@@ -244,7 +244,7 @@ export const TyreReplacementSelectionStep: React.FC<TyreReplacementSelectionStep
   onSelectTyre,
   onBack,
 }) => {
-  const [tyres, setTyres] = useState<BackendTyreItem[]>(FALLBACK_TYRES);
+  const [tyres, setTyres] = useState<BackendTyreItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedDetailTyre, setSelectedDetailTyre] = useState<BackendTyreItem | null>(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState<boolean>(false);
@@ -266,11 +266,8 @@ export const TyreReplacementSelectionStep: React.FC<TyreReplacementSelectionStep
       setIsLoading(true);
       try {
         const liveList = await fetchDynamicTyres(20, 1);
-        if (active && liveList && liveList.length > 0) {
-          // Merge with fallback so rich options are always presented nicely
-          const existingIds = new Set(liveList.map((t) => t.id));
-          const merged = [...liveList, ...FALLBACK_TYRES.filter((f) => !existingIds.has(f.id))];
-          setTyres(merged);
+        if (active) {
+          setTyres(Array.isArray(liveList) ? liveList : []);
         }
       } catch (err) {
         console.warn("fetchDynamicTyres error:", err);

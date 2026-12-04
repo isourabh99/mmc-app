@@ -31,7 +31,7 @@ export interface AlloyServicesResponse {
 
 export const ALLOY_CATEGORY_ID = "e1fb2dae-c233-4b45-852b-8253373e06d7";
 export const BOOKING_QUESTIONS_CATEGORY_ID = ALLOY_CATEGORY_ID;
-export const DEFAULT_ZONE_ID = "a1614dbe-4732-11ee-9702-dee6e8d77be4";
+export const DEFAULT_ZONE_ID = "b9122278-7c74-4f50-ae1b-b3a67d9f2ab2";
 
 /**
  * Fetch Alloy Wheel services strictly from the backend API.

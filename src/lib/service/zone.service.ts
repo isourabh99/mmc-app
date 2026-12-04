@@ -16,18 +16,18 @@ export interface ZoneConfigResponse {
   };
 }
 
-export const DEFAULT_FALLBACK_ZONE_ID = "a1614dbe-4732-11ee-9702-dee6e8d77be4";
+export const DEFAULT_FALLBACK_ZONE_ID = "b9122278-7c74-4f50-ae1b-b3a67d9f2ab2";
 
 /**
  * Fetch zone ID dynamically from the live backend API using coordinates.
  * GET https://mmcclub.co.uk/backend/api/v1/customer/config/get-zone-id?lat={lat}&lng={lng}
  */
 export async function fetchZoneIdFromCoordinates(
-  lat: number | string = 51.5074,
-  lng: number | string = -0.1278
+  lat: number | string = 22.7082,
+  lng: number | string = 75.9878
 ): Promise<string> {
-  const numericLat = Number(lat) || 51.5074;
-  const numericLng = Number(lng) || -0.1278;
+  const numericLat = Number(lat) || 22.7082;
+  const numericLng = Number(lng) || 75.9878;
 
   try {
     let zoneId = "";
@@ -71,17 +71,24 @@ export async function fetchZoneIdFromCoordinates(
       servicesCount = liveRes.data?.content?.available_services_count ?? 1;
     }
 
-    // If the detected zone has 0 available services (e.g. indore Zone), fallback to universal zone with all 114 services
-    if (servicesCount === 0 || !zoneId) {
+    if (!zoneId || zoneId.trim().length === 0) {
       zoneId = DEFAULT_FALLBACK_ZONE_ID;
     }
 
     if (zoneId && zoneId.trim().length > 0) {
       if (typeof window !== "undefined") {
         localStorage.setItem("zone_id", zoneId);
+        localStorage.setItem("user_lat", String(numericLat));
+        localStorage.setItem("user_lon", String(numericLng));
+        if (zoneName) localStorage.setItem("zone_name", zoneName);
         localStorage.removeItem("zoneid");
         localStorage.removeItem("zoneId");
         localStorage.removeItem("zone-id");
+        window.dispatchEvent(
+          new CustomEvent("zone-updated", {
+            detail: { zoneId, zoneName, lat: numericLat, lng: numericLng },
+          })
+        );
       }
       return zoneId;
     }
@@ -100,8 +107,7 @@ export async function fetchZoneIdFromCoordinates(
       cached &&
       cached !== "undefined" &&
       cached !== "null" &&
-      cached.trim().length > 0 &&
-      cached !== "c5b64f38-90ac-49f3-858c-d8dae5c0a53f" // c5b64f38 has 0 services in Demandium
+      cached.trim().length > 0
     ) {
       return cached;
     }
@@ -127,8 +133,7 @@ export async function getActiveZoneId(): Promise<string> {
       cached &&
       cached !== "undefined" &&
       cached !== "null" &&
-      cached.trim().length > 0 &&
-      cached !== "c5b64f38-90ac-49f3-858c-d8dae5c0a53f" // c5b64f38 has 0 services in Demandium
+      cached.trim().length > 0
     ) {
       return cached;
     }
@@ -154,8 +159,7 @@ export function getStoredZoneId(fallback: string = DEFAULT_FALLBACK_ZONE_ID): st
       stored &&
       stored !== "undefined" &&
       stored !== "null" &&
-      stored.trim().length > 0 &&
-      stored !== "c5b64f38-90ac-49f3-858c-d8dae5c0a53f" // c5b64f38 has 0 services in Demandium
+      stored.trim().length > 0
     ) {
       return stored;
     }

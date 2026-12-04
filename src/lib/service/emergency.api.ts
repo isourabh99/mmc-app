@@ -27,40 +27,9 @@ export interface EmergencyCategoryResponse {
 }
 
 export const EMERGENCY_CATEGORY_ID = "860791e7-ed6d-46ca-992c-1348dd4c42ad";
-export const DEFAULT_ZONE_ID = "a1614dbe-4732-11ee-9702-dee6e8d77be4";
+export const DEFAULT_ZONE_ID = "b9122278-7c74-4f50-ae1b-b3a67d9f2ab2";
 
-export const DEFAULT_FALLBACK_EMERGENCY_SERVICES: EmergencyServiceItem[] = [
-  {
-    id: "1e5455a9-62f8-4489-bfa8-4eb52d033a7d",
-    name: "Tyre Emergency & Roadside Puncture",
-    short_description: "Mobile tyre fitting, puncture repairs & emergency replacements",
-    price: 60,
-  },
-  {
-    id: "2b6566ba-73a9-5590-cfa9-5fc63e144b8e",
-    name: "Battery Jump Start & Booster Service",
-    short_description: "Dead battery mobile jump start, diagnostic checks & alternator testing",
-    price: 45,
-  },
-  {
-    id: "3c7677cb-84ba-66a1-dfba-6ad74f255c9f",
-    name: "Breakdown Recovery & Flatbed Towing",
-    short_description: "Rapid flatbed recovery to home or destination garage",
-    price: 95,
-  },
-  {
-    id: "4d8788dc-95cb-77b2-e0cb-7be850366da0",
-    name: "Emergency Fuel Delivery / Wrong Fuel Drain",
-    short_description: "Roadside petrol/diesel delivery or wrong fuel drainage system flush",
-    price: 50,
-  },
-  {
-    id: "5e9899ed-06dc-88c3-f1dc-8cf961477eb1",
-    name: "Vehicle Lockout & Key Recovery",
-    short_description: "Damage-free vehicle entry, auto locksmith & key lock retrieval",
-    price: 70,
-  },
-];
+export const DEFAULT_FALLBACK_EMERGENCY_SERVICES: EmergencyServiceItem[] = [];
 
 /**
  * Dynamically resolves the Emergency Category ID from live /customer/category API
@@ -139,10 +108,10 @@ export const getEmergencyServices = async (
     if (Array.isArray(items) && items.length > 0) {
       return items;
     }
-    return DEFAULT_FALLBACK_EMERGENCY_SERVICES;
+    return [];
   } catch (error: any) {
-    console.warn("Emergency services fetch error, using safe fallback:", error?.message);
-    return DEFAULT_FALLBACK_EMERGENCY_SERVICES;
+    console.warn("Emergency services fetch error:", error?.message);
+    return [];
   }
 };
 

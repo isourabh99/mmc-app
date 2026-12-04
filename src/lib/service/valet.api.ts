@@ -185,7 +185,7 @@ export interface SendValetBookingPayload {
   callback?: string;
 }
 
-export const DEFAULT_ZONE_ID = "a1614dbe-4732-11ee-9702-dee6e8d77be4";
+export const DEFAULT_ZONE_ID = "b9122278-7c74-4f50-ae1b-b3a67d9f2ab2";
 export const DEFAULT_PROVIDER_ID = "cffcce91-5498-4b73-b571-8e6e69bbd89d";
 export const VALET_CATEGORY_ID = "812a149b-2ccd-43ef-901a-a665f2ff78ea";
 
@@ -193,7 +193,14 @@ export const VALET_CATEGORY_ID = "812a149b-2ccd-43ef-901a-a665f2ff78ea";
  * Safely resolves the active zone ID from localStorage or provided default
  */
 export function getActiveZoneId(customZoneId?: string): string {
-  return DEFAULT_ZONE_ID;
+  const stored = getStoredZoneId();
+  if (stored && stored !== "a1614dbe-4732-11ee-9702-dee6e8d77be4" && stored !== "c5b64f38-90ac-49f3-858c-d8dae5c0a53f") {
+    return stored;
+  }
+  if (customZoneId && customZoneId !== "a1614dbe-4732-11ee-9702-dee6e8d77be4" && customZoneId !== "c5b64f38-90ac-49f3-858c-d8dae5c0a53f") {
+    return customZoneId;
+  }
+  return stored || DEFAULT_ZONE_ID;
 }
 
 /**
@@ -234,101 +241,7 @@ export function extractDisplayPrice(item: any): number {
   return 0;
 }
 
-export const DEFAULT_VALET_PACKAGES: WashTypeItem[] = [
-  {
-    id: "16c0655b-38ca-412f-94d1-1db5463cf70c",
-    name: "Full Exterior Valet",
-    short_description: "Deep hand wash, wheel decontamination & ceramic spray sealant",
-    description: "Complete exterior decontamination wash, hand dry with plush microfiber, wheel face and barrel clean, tyre dressing, and high-gloss ceramic paint protection.",
-    cover_image: "/images/valet/exterior_valet.jpg",
-    cover_image_full_path: "/images/valet/exterior_valet.jpg",
-    thumbnail: "/images/valet/exterior_valet.jpg",
-    thumbnail_full_path: "/images/valet/exterior_valet.jpg",
-    price: 45,
-    category_id: VALET_CATEGORY_ID,
-    is_active: 1,
-    variations: [
-      { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 45 },
-      { variant: "Saloon / Estate", variant_key: "saloon", price: 55 },
-      { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 65 },
-      { variant: "Commercial Van / 7-Seater", variant_key: "van", price: 75 },
-    ],
-  },
-  {
-    id: "27d1766c-49db-523a-a5e2-2ec6574df81d",
-    name: "Interior Deep Clean & Valet",
-    short_description: "Full vacuum, upholstery extraction, leather care & dashboard dress",
-    description: "Intensive cabin refresh including multi-stage vacuuming, steam sanitisation, shampoo extraction on seats/carpets, leather conditioning, and streak-free glass.",
-    cover_image: "/images/valet/interior_valet.jpg",
-    cover_image_full_path: "/images/valet/interior_valet.jpg",
-    thumbnail: "/images/valet/interior_valet.jpg",
-    thumbnail_full_path: "/images/valet/interior_valet.jpg",
-    price: 50,
-    category_id: VALET_CATEGORY_ID,
-    is_active: 1,
-    variations: [
-      { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 50 },
-      { variant: "Saloon / Estate", variant_key: "saloon", price: 60 },
-      { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 70 },
-      { variant: "Commercial Van / 7-Seater", variant_key: "van", price: 85 },
-    ],
-  },
-  {
-    id: "38e2877d-5aec-634b-b6f3-3fd7685ef92e",
-    name: "Full Valet & Polish",
-    short_description: "Comprehensive interior deep clean + exterior gloss enhancement",
-    description: "The complete transformation package. Full exterior decontamination and single-stage gloss enhancement machine polish paired with comprehensive interior deep clean.",
-    cover_image: "/images/valet/showroom_valet.jpg",
-    cover_image_full_path: "/images/valet/showroom_valet.jpg",
-    thumbnail: "/images/valet/showroom_valet.jpg",
-    thumbnail_full_path: "/images/valet/showroom_valet.jpg",
-    price: 85,
-    category_id: VALET_CATEGORY_ID,
-    is_active: 1,
-    variations: [
-      { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 85 },
-      { variant: "Saloon / Estate", variant_key: "saloon", price: 95 },
-      { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 110 },
-      { variant: "Commercial Van / 7-Seater", variant_key: "van", price: 130 },
-    ],
-  },
-  {
-    id: "49f3988e-6bfd-745c-c7a4-4ge8796fa03f",
-    name: "Mini Valet & Express Wash",
-    short_description: "Quick turnaround wash and interior tidy for everyday maintenance",
-    description: "Fast, efficient maintenance valet. Gentle exterior hand wash, wheel face blast, quick interior vacuum, and dashboard wipe-down.",
-    cover_image: "/images/valet/mini_valet.jpg",
-    cover_image_full_path: "/images/valet/mini_valet.jpg",
-    thumbnail: "/images/valet/mini_valet.jpg",
-    thumbnail_full_path: "/images/valet/mini_valet.jpg",
-    price: 30,
-    category_id: VALET_CATEGORY_ID,
-    is_active: 1,
-    variations: [
-      { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 30 },
-      { variant: "Saloon / Estate", variant_key: "saloon", price: 35 },
-      { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 40 },
-    ],
-  },
-  {
-    id: "50a4099f-7cae-856d-d8b5-5hf9807ab14a",
-    name: "Ceramic Coating & Showroom Detail",
-    short_description: "Ultimate multi-stage paint correction with ceramic shield",
-    description: "Premium detailing for automotive enthusiasts. Full chemical and mechanical decontamination, multi-stage paint correction, and ceramic coating protection.",
-    cover_image: "/images/valet/showroom_valet.jpg",
-    cover_image_full_path: "/images/valet/showroom_valet.jpg",
-    thumbnail: "/images/valet/showroom_valet.jpg",
-    thumbnail_full_path: "/images/valet/showroom_valet.jpg",
-    price: 150,
-    category_id: VALET_CATEGORY_ID,
-    is_active: 1,
-    variations: [
-      { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 150 },
-      { variant: "Saloon / Estate", variant_key: "saloon", price: 175 },
-      { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 200 },
-    ],
-  },
-];
+export const DEFAULT_VALET_PACKAGES: WashTypeItem[] = [];
 
 /**
  * Resolves a reliable image URL for any Valet/Wash service
@@ -378,133 +291,7 @@ export const getValetServiceImageUrl = (item: Partial<WashTypeItem>): string => 
   return "/valet.png";
 };
 
-export const FALLBACK_VALET_PROVIDERS: ValetProvider[] = [
-  {
-    id: "cffcce91-5498-4b73-b571-8e6e69bbd89d",
-    user_id: "usr-valet-rohit",
-    company_name: "ROHIT EXPRESS VALET & DETAILING",
-    company_phone: "+44 7123 456789",
-    company_address: "221B Baker Street, Marylebone, London ",
-    company_email: "rohit.valet@motormarketclub.co.uk",
-    logo_full_path: "",
-    avg_rating: 4.9,
-    rating_count: 24,
-    order_count: 156,
-    service_man_count: 3,
-    is_active: 1,
-    is_emergency_active: 1,
-    total_selected_services_price: 45,
-    distance_miles: "1.2",
-    estimated_time: "45–60 mins",
-    service_type: "Mobile",
-    portfolio_images: [],
-    selected_services: [
-      {
-        service_id: "16c0655b-38ca-412f-94d1-1db5463cf70c",
-        service_name: "Full Exterior Valet",
-        min_price: 45,
-        price_type: "fixed",
-        variations: [
-          { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 45, admin_price: 45, is_custom: 0 },
-          { variant: "Saloon / Estate", variant_key: "saloon", price: 55, admin_price: 55, is_custom: 0 },
-          { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 65, admin_price: 65, is_custom: 0 },
-          { variant: "Commercial Van / 7-Seater", variant_key: "van", price: 75, admin_price: 75, is_custom: 0 },
-        ],
-      },
-      {
-        service_id: "27d1766c-49db-523a-a5e2-2ec6574df81d",
-        service_name: "Interior Deep Clean & Valet",
-        min_price: 50,
-        price_type: "fixed",
-        variations: [
-          { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 50, admin_price: 50, is_custom: 0 },
-          { variant: "Saloon / Estate", variant_key: "saloon", price: 60, admin_price: 60, is_custom: 0 },
-          { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 70, admin_price: 70, is_custom: 0 },
-          { variant: "Commercial Van / 7-Seater", variant_key: "van", price: 85, admin_price: 85, is_custom: 0 },
-        ],
-      },
-      {
-        service_id: "38e2877d-5aec-634b-b6f3-3fd7685ef92e",
-        service_name: "Full Valet & Polish",
-        min_price: 85,
-        price_type: "fixed",
-        variations: [
-          { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 85, admin_price: 85, is_custom: 0 },
-          { variant: "Saloon / Estate", variant_key: "saloon", price: 95, admin_price: 95, is_custom: 0 },
-          { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 110, admin_price: 110, is_custom: 0 },
-          { variant: "Commercial Van / 7-Seater", variant_key: "van", price: 130, admin_price: 130, is_custom: 0 },
-        ],
-      },
-      {
-        service_id: "49f3988e-6bfd-745c-c7a4-4ge8796fa03f",
-        service_name: "Mini Valet & Express Wash",
-        min_price: 30,
-        price_type: "fixed",
-        variations: [
-          { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 30, admin_price: 30, is_custom: 0 },
-          { variant: "Saloon / Estate", variant_key: "saloon", price: 35, admin_price: 35, is_custom: 0 },
-          { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 40, admin_price: 40, is_custom: 0 },
-        ],
-      },
-      {
-        service_id: "50a4099f-7cae-856d-d8b5-5hf9807ab14a",
-        service_name: "Ceramic Coating & Showroom Detail",
-        min_price: 150,
-        price_type: "fixed",
-        variations: [
-          { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 150, admin_price: 150, is_custom: 0 },
-          { variant: "Saloon / Estate", variant_key: "saloon", price: 175, admin_price: 175, is_custom: 0 },
-          { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 200, admin_price: 200, is_custom: 0 },
-        ],
-      },
-    ],
-  },
-  {
-    id: "164a4fdb-5eef-4423-abf7-76ac2cf1fa73",
-    user_id: "usr-valet-elite",
-    company_name: "MMC Elite Detailing & Ceramic Studio",
-    company_phone: "+44 20 7946 0883",
-    company_address: "Unit 3, Kensington High Street, London W8 5SA",
-    company_email: "detailing@mmcclub.co.uk",
-    logo_full_path: "",
-    avg_rating: 5.0,
-    rating_count: 54,
-    order_count: 189,
-    service_man_count: 6,
-    is_active: 1,
-    is_emergency_active: 0,
-    total_selected_services_price: 85,
-    distance_miles: "2.4",
-    estimated_time: "1–2 hours",
-    service_type: "Station",
-    portfolio_images: [],
-    selected_services: [
-      {
-        service_id: "16c0655b-38ca-412f-94d1-1db5463cf70c",
-        service_name: "Full Exterior Valet",
-        min_price: 45,
-        price_type: "fixed",
-        variations: [
-          { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 45, admin_price: 45, is_custom: 0 },
-          { variant: "Saloon / Estate", variant_key: "saloon", price: 55, admin_price: 55, is_custom: 0 },
-          { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 65, admin_price: 65, is_custom: 0 },
-          { variant: "Commercial Van / 7-Seater", variant_key: "van", price: 75, admin_price: 75, is_custom: 0 },
-        ],
-      },
-      {
-        service_id: "38e2877d-5aec-634b-b6f3-3fd7685ef92e",
-        service_name: "Full Valet & Polish",
-        min_price: 85,
-        price_type: "fixed",
-        variations: [
-          { variant: "Hatchback / Small Car", variant_key: "hatchback", price: 85, admin_price: 85, is_custom: 0 },
-          { variant: "Saloon / Estate", variant_key: "saloon", price: 95, admin_price: 95, is_custom: 0 },
-          { variant: "SUV / 4x4 / MPV", variant_key: "suv", price: 110, admin_price: 110, is_custom: 0 },
-        ],
-      },
-    ],
-  },
-];
+export const FALLBACK_VALET_PROVIDERS: ValetProvider[] = [];
 
 /**
  * Dynamically resolves the Valet Category ID from live /customer/category API
@@ -638,8 +425,7 @@ export const getWashTypes = async (
     }
   }
 
-  // Guaranteed fallback packages so user never sees "No packages found"
-  return DEFAULT_VALET_PACKAGES;
+  return [];
 };
 
 export interface ValetQuestionItem {
@@ -891,7 +677,7 @@ export const searchProvidersByService = async (
     console.warn("Valet provider/list fallback check:", err?.message || err);
   }
 
-  return FALLBACK_VALET_PROVIDERS;
+  return [];
 };
 
 export const getOrCreateGuestId = (): string => {

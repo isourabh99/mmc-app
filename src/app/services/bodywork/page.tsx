@@ -238,7 +238,9 @@ export default function BodyworkPage() {
     useEffect(() => {
         if (typeof window === "undefined") return;
 
-        localStorage.setItem("zone_id", DEFAULT_ZONE_ID);
+        if (!localStorage.getItem("zone_id")) {
+            localStorage.setItem("zone_id", DEFAULT_ZONE_ID);
+        }
 
         const storedLat = localStorage.getItem("user_lat");
         const storedLon = localStorage.getItem("user_lon");
@@ -1447,18 +1449,18 @@ export default function BodyworkPage() {
                 longitude: currentLon || undefined,
             });
 
-            const finalProviders = results && results.length > 0 ? results : FALLBACK_BODYWORK_PROVIDERS;
+            const finalProviders = Array.isArray(results) ? results : [];
             setProviders(finalProviders);
 
-            if (finalProviders && finalProviders.length > 0) {
+            if (finalProviders.length > 0) {
                 setSelectedProviderIdsForQuote(finalProviders.map((p) => p.id));
             } else {
                 setSelectedProviderIdsForQuote([]);
             }
         } catch (err) {
             console.error("Provider search failed:", err);
-            setProviders(FALLBACK_BODYWORK_PROVIDERS);
-            setSelectedProviderIdsForQuote(FALLBACK_BODYWORK_PROVIDERS.map((p) => p.id));
+            setProviders([]);
+            setSelectedProviderIdsForQuote([]);
         } finally {
             setSubmitting(false);
             setSearchingProviders(false);
@@ -1477,13 +1479,13 @@ export default function BodyworkPage() {
                 longitude: userLon || undefined,
             })
                 .then((res) => {
-                    const finalProviders = res && res.length > 0 ? res : FALLBACK_BODYWORK_PROVIDERS;
+                    const finalProviders = Array.isArray(res) ? res : [];
                     setProviders(finalProviders);
                     setSelectedProviderIdsForQuote(finalProviders.map((p) => p.id));
                 })
                 .catch(() => {
-                    setProviders(FALLBACK_BODYWORK_PROVIDERS);
-                    setSelectedProviderIdsForQuote(FALLBACK_BODYWORK_PROVIDERS.map((p) => p.id));
+                    setProviders([]);
+                    setSelectedProviderIdsForQuote([]);
                 })
                 .finally(() => {
                     setSearchingProviders(false);
@@ -1846,7 +1848,7 @@ export default function BodyworkPage() {
                                                                 </div>
                                                             ) : services.length === 0 ? (
                                                                 <div className="py-6 text-center text-zinc-400 space-y-2">
-                                                                    <p className="text-xs">No services loaded.</p>
+                                                                    <p className="text-xs font-medium text-zinc-400">No service is available</p>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => {

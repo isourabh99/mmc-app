@@ -13,20 +13,27 @@ const cleanFirebaseProjectId = (
 const resolvedProjectId = cleanFirebaseProjectId();
 
 export const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
+  apiKey:
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
+    "AIzaSyCGoZ-coUFTMUoUcAat5aQUzAu7mj8g26g",
   authDomain:
     process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
-    (resolvedProjectId ? `${resolvedProjectId}.firebaseapp.com` : ""),
-  projectId: resolvedProjectId,
+    (resolvedProjectId ? `${resolvedProjectId}.firebaseapp.com` : "motor-market-connect-a2eff.firebaseapp.com"),
+  projectId: resolvedProjectId || "motor-market-connect-a2eff",
   storageBucket:
     process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
-    (resolvedProjectId ? `${resolvedProjectId}.firebasestorage.app` : ""),
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "",
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "",
+    (resolvedProjectId ? `${resolvedProjectId}.firebasestorage.app` : "motor-market-connect-a2eff.firebasestorage.app"),
+  messagingSenderId:
+    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "361839663402",
+  appId:
+    process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
+    "1:361839663402:web:7ad55d5dac8adcb1e96653",
 };
 
-export const FIREBASE_VAPID_KEY =
-  process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || "";
+export const FIREBASE_VAPID_KEY = (
+  process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ||
+  "BANV68oFFJrXS0remYYXkHfg8q9LHPNleiL_nOROHNnX4bbju-ztFfZHsc_xH07detmCdfcjx13uRaRPPA3CaiM"
+).trim();
 
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId
@@ -47,7 +54,7 @@ export const ensureServiceWorkerRegistration = async (): Promise<ServiceWorkerRe
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return null;
 
   try {
-    const swUrl = `/firebase-messaging-sw.js?apiKey=${encodeURIComponent(
+    const swUrl = `/firebase-messaging-sw.js?v=5&apiKey=${encodeURIComponent(
       firebaseConfig.apiKey || ""
     )}&projectId=${encodeURIComponent(
       firebaseConfig.projectId || ""
@@ -64,6 +71,11 @@ export const ensureServiceWorkerRegistration = async (): Promise<ServiceWorkerRe
     let registration = await navigator.serviceWorker.getRegistration("/");
     if (!registration) {
       registration = await navigator.serviceWorker.register(swUrl, { scope: "/" });
+    } else {
+      // Force update check to ensure new code & credentials are active
+      try {
+        await registration.update();
+      } catch {}
     }
     await navigator.serviceWorker.ready;
     return registration;
@@ -105,6 +117,7 @@ export const getFCMToken = async (forceRefresh: boolean = false): Promise<string
     // 1. Register Service Worker
     const registration = await ensureServiceWorkerRegistration();
     if (!registration) {
+      console.warn("[FCM] Service Worker registration failed");
       return "";
     }
 
@@ -120,6 +133,7 @@ export const getFCMToken = async (forceRefresh: boolean = false): Promise<string
     });
 
     if (token) {
+      console.log("[FCM] FCM Token obtained successfully:", token);
       localStorage.setItem("fcm_token", token);
       return token;
     }
@@ -185,7 +199,8 @@ export const triggerDevicePushNotification = async (
   url?: string,
   dedupKey?: string,
   bypassDedup: boolean = false,
-  imageUrl?: string | null
+  imageUrl?: string | null,
+  notificationId?: string
 ) => {
   if (typeof window === "undefined") return;
 
@@ -228,11 +243,15 @@ export const triggerDevicePushNotification = async (
           body,
           icon: imageUrl || "/mmc-logo.png",
           badge: "/mmc-logo.png",
-          image: imageUrl || undefined,
           tag: notifTag,
           renotify: false,
           vibrate: [200, 100, 200],
-          data: { url: targetUrl, click_action: targetUrl, image: imageUrl || undefined },
+          data: {
+            url: targetUrl,
+            click_action: targetUrl,
+            image: imageUrl || undefined,
+            notification_id: notificationId,
+          },
         } as any);
         return;
       }
@@ -248,11 +267,15 @@ export const triggerDevicePushNotification = async (
         body,
         icon: imageUrl || "/mmc-logo.png",
         badge: "/mmc-logo.png",
-        image: imageUrl || undefined,
         tag: notifTag,
       } as any);
       notif.onclick = () => {
         window.focus();
+        if (notificationId && typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("mmc-track-notification-click", { detail: { notificationId } })
+          );
+        }
         if (targetUrl) window.location.href = targetUrl;
       };
       return;
@@ -270,10 +293,14 @@ export const triggerDevicePushNotification = async (
           body,
           icon: imageUrl || "/mmc-logo.png",
           badge: "/mmc-logo.png",
-          image: imageUrl || undefined,
         } as any);
         notif.onclick = () => {
           window.focus();
+          if (notificationId && typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("mmc-track-notification-click", { detail: { notificationId } })
+            );
+          }
           if (targetUrl) window.location.href = targetUrl;
         };
       }

@@ -2,7 +2,7 @@ import { getStoredZoneId } from "@/lib/service/zone.service";
 import apiClient from "@/lib/http/apiClient";
 import { ensureServiceAddressJson, extractPostcode, saveCustomerAddressToBackend } from "@/lib/service/address.helper";
 
-export const DEFAULT_ZONE_ID = "a1614dbe-4732-11ee-9702-dee6e8d77be4";
+export const DEFAULT_ZONE_ID = "b9122278-7c74-4f50-ae1b-b3a67d9f2ab2";
 export const FALLBACK_MECHANICAL_CATEGORY_ID = "b0a78f28-5281-4284-a50d-781d4592b1c4";
 
 export interface MechanicalCategoryItem {
@@ -54,131 +54,7 @@ export interface MechanicalProviderItem {
   [key: string]: any;
 }
 
-export const REAL_MECHANICAL_SERVICES: MechanicalServiceItem[] = [
-  {
-    id: "1bfb175c-91a2-4c80-9690-c362320665d9",
-    name: "Engine Diagnostics",
-    short_description: "Advanced electronic diagnostics to identify engine and sensor faults.",
-    description: "Advanced electronic diagnostics to identify engine and sensor faults.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-    thumbnail_full_path: "https://mmcclub.co.uk/backend/storage/app/public/service/2026-09-30-6abcfee07c069.png",
-  },
-  {
-    id: "666f487f-c8c0-40eb-9c11-4c615f82be31",
-    name: "Cooling System Repair",
-    short_description: "Radiator, coolant pump, and thermostat replacement or repair.",
-    description: "Radiator, coolant pump, and thermostat replacement or repair.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-    thumbnail_full_path: "https://mmcclub.co.uk/backend/storage/app/public/service/2026-09-30-6abcff065b8ae.png",
-  },
-  {
-    id: "708ffdf0-3e78-4a26-9cf0-bcb952c6ed86",
-    name: "Clutch Repair & Replacement",
-    short_description: "Complete clutch kit replacement or repair services.",
-    description: "Complete clutch kit replacement or repair services.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-    thumbnail_full_path: "https://mmcclub.co.uk/backend/storage/app/public/service/2026-09-30-6abcff564f9b9.png",
-  },
-  {
-    id: "9e7f6431-96f8-4bdd-aa95-9b90afd19fb0",
-    name: "Suspension & Steering Repair",
-    short_description: "Shock absorbers, struts, and steering rack repairs.",
-    description: "Shock absorbers, struts, and steering rack repairs.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-  },
-  {
-    id: "f49d54f2-0f88-46b4-81c9-abd8a1db8239",
-    name: "Timing Belt/Chain Replacement",
-    short_description: "Professional replacement of timing belt or chain to prevent engine damage.",
-    description: "Professional replacement of timing belt or chain to prevent engine damage.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-  },
-  {
-    id: "1d51203b-9ddd-4675-bf2d-ead878ecfa0d",
-    name: "Oil & Filter Change",
-    short_description: "Engine oil and filter replacement.",
-    description: "Engine oil and filter replacement.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-  },
-  {
-    id: "39818c93-6bd1-4528-84be-88956b4703a6",
-    name: "Brake Pads & Discs Replacement",
-    short_description: "Professional replacement of brake pads and discs.",
-    description: "Professional replacement of brake pads and discs.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-  },
-  {
-    id: "4299fa6d-98e7-48aa-a819-4836614e963f",
-    name: "Battery Diagnosis & Replacement",
-    short_description: "Checking battery health and replacing if needed.",
-    description: "Checking battery health and replacing if needed.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-  },
-  {
-    id: "b398599b-ad7b-45d2-b57e-5d7093a5d10b",
-    name: "Exhaust Repair & Maintenance",
-    short_description: "Repairing and maintaining the car exhaust system.",
-    description: "Repairing and maintaining the car exhaust system.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-  },
-  {
-    id: "d7579f6f-779e-4875-8ba3-e21eb3d4d7ce",
-    name: "Full Engine Service",
-    short_description: "Comprehensive engine check and service.",
-    description: "Comprehensive engine check and service.",
-    category_id: FALLBACK_MECHANICAL_CATEGORY_ID,
-    min_bidding_price: 0,
-    price: 0,
-    avg_rating: 0,
-    rating_count: 0,
-    is_active: 1,
-  },
-];
+export const REAL_MECHANICAL_SERVICES: MechanicalServiceItem[] = [];
 
 export const getMechanicalCategories = async (): Promise<MechanicalCategoryItem[]> => {
   const zoneId = getStoredZoneId();
@@ -309,9 +185,7 @@ export const getMechanicalServices = async (
     return list;
   }
 
-  // 3. Fallback to real backend services UUID list if backend network fails
-  console.warn("[Mechanical API] Backend returned 0 services, using fallback real UUID services list.");
-  return REAL_MECHANICAL_SERVICES;
+  return [];
 };
 
 function formatMechanicalProvider(item: any): MechanicalProviderItem {
@@ -569,7 +443,7 @@ export const addMechanicalToCart = async (payload: {
   guest_id?: string;
   zone_id?: string;
 }): Promise<any> => {
-  const zoneId = payload.zone_id || DEFAULT_ZONE_ID;
+  const zoneId = payload.zone_id || getStoredZoneId();
   const guestId = payload.guest_id || getOrCreateGuestId();
 
   const response = await apiClient.post(

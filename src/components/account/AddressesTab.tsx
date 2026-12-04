@@ -13,7 +13,10 @@ import {
   Compass,
   X,
 } from "lucide-react";
-import { saveCustomerAddress } from "@/app/services/api/profile.api";
+import {
+  saveCustomerAddress,
+  getSavedCustomerAddresses,
+} from "@/app/services/api/profile.api";
 import { useToast } from "@/components/ToastProvider";
 import { LocationPickerModal } from "@/components/common/LocationPickerModal";
 import {
@@ -26,6 +29,7 @@ import {
   extractPostcode,
   type SelectedLocationData,
 } from "@/lib/service/address.helper";
+import { fetchZoneIdFromCoordinates } from "@/lib/service/zone.service";
 
 interface AddressesTabProps {
   user: any;
@@ -67,27 +71,98 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
 
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const addressContainerRef = useRef<HTMLDivElement>(null);
+  const hasSavedOrLoadedAddressRef = useRef(false);
 
+  // Load saved address from backend (/customer/address) or localStorage on mount
   useEffect(() => {
-    if (user) {
-      setAddress({
-        lat: user.lat || "",
-        lon: user.lon || "",
-        address: user.address || "",
-        city: user.city || "",
-        street: user.street || "",
-        zip_code: user.zip_code || "",
-        country: user.country || "United Kingdom",
-        address_type: user.address_type || "service",
+    let cancelled = false;
+
+    const getStoredFallback = () => {
+      if (typeof window === "undefined") return null;
+      try {
+        const raw = localStorage.getItem("service_address");
+        if (raw && raw.startsWith("{")) {
+          return JSON.parse(raw);
+        }
+      } catch {}
+      const storedAddr = localStorage.getItem("user_address");
+      if (!storedAddr) return null;
+      return {
+        lat: localStorage.getItem("user_lat") || "",
+        lon: localStorage.getItem("user_lon") || "",
+        address: storedAddr || "",
+        city: localStorage.getItem("user_city") || "",
+        street: localStorage.getItem("user_street") || "",
+        zip_code: localStorage.getItem("user_postcode") || "",
+        house: localStorage.getItem("user_house") || "",
+        floor: localStorage.getItem("user_floor") || "",
+        country: localStorage.getItem("user_country") || "",
+        address_label: localStorage.getItem("user_address_label") || "",
+        address_type: localStorage.getItem("user_address_type") || "",
+        contact_person_name: localStorage.getItem("user_contact_person_name") || "",
+        contact_person_number: localStorage.getItem("user_contact_person_number") || "",
+      };
+    };
+
+    const loadSavedAddress = async () => {
+      const list = await getSavedCustomerAddresses();
+      if (cancelled) return;
+
+      const latest = Array.isArray(list) && list.length > 0 ? list[0] : null;
+      const stored = getStoredFallback();
+      const source = latest || stored;
+
+      if (source) {
+        hasSavedOrLoadedAddressRef.current = true;
+        setAddress((prev) => ({
+          lat: String(source.lat ?? prev.lat ?? ""),
+          lon: String(source.lon ?? prev.lon ?? ""),
+          address: source.address || prev.address || "",
+          city: source.city || prev.city || "",
+          street: source.street || prev.street || "",
+          zip_code: source.zip_code || prev.zip_code || "",
+          country: source.country || prev.country || "United Kingdom",
+          address_type: source.address_type || prev.address_type || "service",
+          contact_person_name:
+            source.contact_person_name || prev.contact_person_name || "",
+          contact_person_number:
+            source.contact_person_number || prev.contact_person_number || "",
+          address_label: source.address_label || prev.address_label || "Home",
+          house: source.house || prev.house || "",
+          floor: source.floor || prev.floor || "",
+        }));
+      }
+    };
+
+    loadSavedAddress();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Fill only missing fields when user profile loads (never overwrite saved/entered form data)
+  useEffect(() => {
+    if (!user) return;
+    setAddress((prev) => {
+      const userFullName = `${user.first_name || ""} ${user.last_name || ""}`.trim();
+      return {
+        lat: prev.lat || user.lat || "",
+        lon: prev.lon || user.lon || "",
+        address: prev.address || user.address || "",
+        city: prev.city || user.city || "",
+        street: prev.street || user.street || "",
+        zip_code: prev.zip_code || user.zip_code || "",
+        country: prev.country || user.country || "United Kingdom",
+        address_type: prev.address_type || user.address_type || "service",
         contact_person_name:
-          user.contact_person_name ||
-          `${user.first_name || ""} ${user.last_name || ""}`.trim(),
-        contact_person_number: user.contact_person_number || user.phone || "",
-        address_label: user.address_label || "Home",
-        house: user.house || "",
-        floor: user.floor || "",
-      });
-    }
+          prev.contact_person_name || user.contact_person_name || userFullName,
+        contact_person_number:
+          prev.contact_person_number || user.contact_person_number || user.phone || "",
+        address_label: prev.address_label || user.address_label || "Home",
+        house: prev.house || user.house || "",
+        floor: prev.floor || user.floor || "",
+      };
+    });
   }, [user]);
 
   // Close suggestions on outside click
@@ -152,6 +227,10 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
     const newLat = String(s.latitude);
     const newLon = String(s.longitude);
 
+    try {
+      await fetchZoneIdFromCoordinates(s.latitude, s.longitude);
+    } catch {}
+
     setAddress((prev) => ({
       ...prev,
       lat: newLat,
@@ -192,6 +271,11 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
       const newLat = String(coords.latitude);
       const newLon = String(coords.longitude);
 
+      // Fetch live zone ID from live backend API using coordinates
+      try {
+        await fetchZoneIdFromCoordinates(coords.latitude, coords.longitude);
+      } catch {}
+
       setAddress((prev) => ({
         ...prev,
         lat: newLat,
@@ -200,11 +284,17 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
 
       const details = await reverseGeocodeDetailed(coords.latitude, coords.longitude);
       if (details) {
+        const fullAddr =
+          details.formattedAddress ||
+          [details.houseNumber, details.street, details.city, details.postcode, details.country]
+            .filter(Boolean)
+            .join(", ");
+
         setAddress((prev) => ({
           ...prev,
           lat: newLat,
           lon: newLon,
-          address: details.formattedAddress || prev.address,
+          address: fullAddr || prev.address,
           city: details.city || prev.city,
           street: details.street || prev.street,
           zip_code: details.postcode || prev.zip_code,
@@ -212,7 +302,7 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
           house: details.houseNumber || prev.house,
         }));
       }
-      showToast("Current GPS location & coordinates auto-filled!", "success");
+      showToast("Current GPS location & Zone auto-synced!", "success");
     } catch (err: any) {
       showToast(err.message || "Could not retrieve GPS location", "error");
     } finally {
@@ -221,13 +311,17 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
   };
 
   // Location Selected from Map Modal
-  const handleSelectMapLocation = (data: SelectedLocationData) => {
+  const handleSelectMapLocation = async (data: SelectedLocationData) => {
     setShowLocationModal(false); // Closes modal
+    try {
+      await fetchZoneIdFromCoordinates(Number(data.lat), Number(data.lon));
+    } catch {}
+
     setAddress((prev) => ({
       ...prev,
       lat: String(data.lat),
       lon: String(data.lon),
-      address: data.formattedAddress,
+      address: data.formattedAddress || data.address || prev.address,
       city: data.city || prev.city,
       street: data.street || prev.street,
       zip_code: data.postcode || prev.zip_code,
@@ -246,30 +340,106 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
     showToast("Map location & coordinates auto-filled!", "success");
   };
 
+  const extractApiError = (
+    resOrErr: any,
+    fallback = "Failed to save address."
+  ): string => {
+    const data = resOrErr?.response?.data ?? resOrErr;
+    const errors = data?.errors;
+    if (Array.isArray(errors) && errors.length > 0) {
+      const first = errors[0];
+      if (typeof first === "string") return first;
+      if (first?.message) return first.message;
+    } else if (errors && typeof errors === "object") {
+      const firstVal = Object.values(errors).flat()[0];
+      if (typeof firstVal === "string") return firstVal;
+    }
+    if (data?.message && typeof data.message === "string") {
+      return data.message;
+    }
+    if (resOrErr?.message && typeof resOrErr.message === "string") {
+      return resOrErr.message;
+    }
+    return fallback;
+  };
+
   // Save Address Handler
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const response = await saveCustomerAddress(address);
-      if (
-        response?.response_code &&
-        response?.response_code !== "default_200" &&
-        response?.response_code !== "default_update_200"
-      ) {
-        showToast(response?.message || "Failed to save address", "error");
+      // 1. If coordinates are present, ensure zone ID is synced with backend API
+      if (address.lat && address.lon) {
+        try {
+          await fetchZoneIdFromCoordinates(Number(address.lat), Number(address.lon));
+        } catch {}
+      }
+
+      // 2. Ensure address has a valid full string (never blank!)
+      const resolvedAddress =
+        address.address.trim() ||
+        [
+          address.house ? `House/Flat ${address.house}` : "",
+          address.floor ? `Floor ${address.floor}` : "",
+          address.street,
+          address.city,
+          address.zip_code,
+          address.country,
+        ]
+          .filter(Boolean)
+          .join(", ") ||
+        "Service Address";
+
+      const payloadToSave = {
+        ...address,
+        address: resolvedAddress,
+      };
+
+      const response = await saveCustomerAddress(payloadToSave);
+      const code = String(response?.response_code || "");
+      const hasErrorsArray =
+        Array.isArray(response?.errors) && response.errors.length > 0;
+      const isSuccessCode =
+        !code ||
+        code === "default_200" ||
+        code === "default_store_200" ||
+        code === "default_update_200" ||
+        code.endsWith("_200") ||
+        code.endsWith("_201");
+
+      if (hasErrorsArray || !isSuccessCode) {
+        showToast(extractApiError(response, "Failed to save address."), "error");
         return;
       }
+
+      // Keep the saved data filled on the form
+      const savedContent = response?.content;
+      setAddress((prev) => ({
+        ...prev,
+        ...payloadToSave,
+        lat: String(savedContent?.lat ?? payloadToSave.lat ?? prev.lat),
+        lon: String(savedContent?.lon ?? payloadToSave.lon ?? prev.lon),
+        address: savedContent?.address || payloadToSave.address,
+        city: savedContent?.city ?? payloadToSave.city,
+        street: savedContent?.street ?? payloadToSave.street,
+        zip_code: savedContent?.zip_code ?? payloadToSave.zip_code,
+        country: savedContent?.country ?? payloadToSave.country,
+        house: savedContent?.house ?? payloadToSave.house,
+        floor: savedContent?.floor ?? payloadToSave.floor,
+        address_label: savedContent?.address_label ?? payloadToSave.address_label,
+        address_type: savedContent?.address_type ?? payloadToSave.address_type,
+        contact_person_name:
+          savedContent?.contact_person_name ?? payloadToSave.contact_person_name,
+        contact_person_number:
+          savedContent?.contact_person_number ?? payloadToSave.contact_person_number,
+      }));
+      hasSavedOrLoadedAddressRef.current = true;
+
       showToast(response?.message || "Address saved successfully!", "success");
       if (onAddressUpdated) onAddressUpdated();
     } catch (err: any) {
       console.error("Address Error:", err);
-      showToast(
-        err?.response?.data?.message ||
-          err?.message ||
-          "Failed to save address.",
-        "error"
-      );
+      showToast(extractApiError(err, "Failed to save address."), "error");
     } finally {
       setSaving(false);
     }

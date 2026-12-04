@@ -221,7 +221,9 @@ export default function ModificationPage() {
     useEffect(() => {
         if (typeof window === "undefined") return;
 
-        localStorage.setItem("zone_id", DEFAULT_ZONE_ID);
+        if (!localStorage.getItem("zone_id")) {
+            localStorage.setItem("zone_id", DEFAULT_ZONE_ID);
+        }
 
         const storedLat = localStorage.getItem("user_lat");
         const storedLon = localStorage.getItem("user_lon");
@@ -623,16 +625,18 @@ export default function ModificationPage() {
                 longitude: effectiveLon,
             })
                 .then((results) => {
-                    const list = results && results.length > 0 ? results : FALLBACK_MODIFICATION_PROVIDERS;
+                    const list = Array.isArray(results) ? results : [];
                     setProviders(list);
                     if (list.length > 0) {
                         setSelectedProviderIdsForQuote(list.map((p) => p.id));
+                    } else {
+                        setSelectedProviderIdsForQuote([]);
                     }
                 })
                 .catch((err) => {
                     console.error("Auto load providers error:", err);
-                    setProviders(FALLBACK_MODIFICATION_PROVIDERS);
-                    setSelectedProviderIdsForQuote(FALLBACK_MODIFICATION_PROVIDERS.map((p) => p.id));
+                    setProviders([]);
+                    setSelectedProviderIdsForQuote([]);
                 })
                 .finally(() => {
                     setSearchingProviders(false);
@@ -1388,7 +1392,7 @@ export default function ModificationPage() {
                 longitude: currentLon || "-0.1278",
             });
 
-            const list = results && results.length > 0 ? results : FALLBACK_MODIFICATION_PROVIDERS;
+            const list = Array.isArray(results) ? results : [];
             setProviders(list);
 
             if (list.length > 0) {
@@ -1398,8 +1402,8 @@ export default function ModificationPage() {
             }
         } catch (err) {
             console.error("Provider search failed:", err);
-            setProviders(FALLBACK_MODIFICATION_PROVIDERS);
-            setSelectedProviderIdsForQuote(FALLBACK_MODIFICATION_PROVIDERS.map((p) => p.id));
+            setProviders([]);
+            setSelectedProviderIdsForQuote([]);
         } finally {
             setSubmitting(false);
             setSearchingProviders(false);
@@ -1726,7 +1730,7 @@ export default function ModificationPage() {
                                                         </div>
                                                     ) : services.length === 0 ? (
                                                         <div className="py-6 text-center text-zinc-400 space-y-2">
-                                                            <p className="text-xs">No services loaded.</p>
+                                                            <p className="text-xs font-medium text-zinc-400">No service is available</p>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => {

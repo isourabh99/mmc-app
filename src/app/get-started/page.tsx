@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -13,6 +13,23 @@ import {
 } from "@/lib/auth.api";
 import { getCustomerProfile } from "@/app/services/api/profile.api";
 
+const COUNTRY_CODES = [
+  { code: "+44", iso: "gb", name: "United Kingdom", short: "UK", placeholder: "7123456789" },
+  { code: "+91", iso: "in", name: "India", short: "IN", placeholder: "9876543210" },
+  { code: "+1", iso: "us", name: "United States / Canada", short: "US", placeholder: "2025550123" },
+  { code: "+971", iso: "ae", name: "United Arab Emirates", short: "AE", placeholder: "501234567" },
+  { code: "+61", iso: "au", name: "Australia", short: "AU", placeholder: "412345678" },
+  { code: "+49", iso: "de", name: "Germany", short: "DE", placeholder: "15123456789" },
+  { code: "+33", iso: "fr", name: "France", short: "FR", placeholder: "612345678" },
+  { code: "+34", iso: "es", name: "Spain", short: "ES", placeholder: "612345678" },
+  { code: "+39", iso: "it", name: "Italy", short: "IT", placeholder: "3123456789" },
+  { code: "+353", iso: "ie", name: "Ireland", short: "IE", placeholder: "851234567" },
+  { code: "+966", iso: "sa", name: "Saudi Arabia", short: "SA", placeholder: "501234567" },
+  { code: "+65", iso: "sg", name: "Singapore", short: "SG", placeholder: "81234567" },
+  { code: "+92", iso: "pk", name: "Pakistan", short: "PK", placeholder: "3001234567" },
+  { code: "+880", iso: "bd", name: "Bangladesh", short: "BD", placeholder: "1712345678" },
+];
+
 function GetStartedContent() {
   const { showToast } = useToast();
   const router = useRouter();
@@ -23,6 +40,22 @@ function GetStartedContent() {
   const [loading, setLoading] = useState(false);
   const [resendingOtp, setResendingOtp] = useState(false);
   const [countdown, setCountdown] = useState(0);
+  const [countryCode, setCountryCode] = useState("+44");
+  const [showCountryMenu, setShowCountryMenu] = useState(false);
+  const countryMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        countryMenuRef.current &&
+        !countryMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowCountryMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
 
   const [formData, setFormData] = useState({
     first_name: "",
@@ -72,11 +105,16 @@ function GetStartedContent() {
     setLoading(true);
 
     try {
+      const rawPhone = formData.phone.trim().replace(/[\s()-]/g, "");
+      const fullPhone = rawPhone.startsWith("+")
+        ? rawPhone
+        : `${countryCode}${rawPhone.replace(/^0+/, "")}`;
+
       const payload = new FormData();
       payload.append("first_name", formData.first_name);
       payload.append("last_name", formData.last_name);
       payload.append("email", formData.email.trim());
-      payload.append("phone", formData.phone.trim());
+      payload.append("phone", fullPhone);
       payload.append("gender", formData.gender);
       payload.append("password", formData.password || "password123");
       payload.append(
@@ -284,7 +322,7 @@ function GetStartedContent() {
         {/* ========================================= */}
         {/* RIGHT SIDE - FORM */}
         {/* ========================================= */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-6 lg:p-8 xl:p-10 overflow-y-auto max-h-full">
+        <div className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-6 lg:p-8 xl:p-10 overflow-y-auto max-h-full custom-scrollbar">
           <div className="w-full max-w-md my-auto">
             {/* PROGRESS INDICATOR */}
             <div className="flex items-center justify-center mb-5">
@@ -398,23 +436,101 @@ function GetStartedContent() {
                   </div>
 
                   {/* PHONE + GENDER */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-8 relative" ref={countryMenuRef}>
                       <label className="text-xs text-white/60 mb-1 block font-medium">
                         Phone Number
                       </label>
-                      <input
-                        required
-                        name="phone"
-                        value={formData.phone}
-                        onChange={handleInputChange}
-                        type="tel"
-                        placeholder="+919876543210"
-                        className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#FAD293]/60 transition-colors"
-                      />
+                      <div className="flex items-center w-full bg-black/50 border border-white/10 rounded-xl focus-within:border-[#FAD293]/60 transition-colors">
+                        <button
+                          type="button"
+                          onClick={() => setShowCountryMenu((prev) => !prev)}
+                          className="flex items-center gap-1.5 text-xs sm:text-sm text-white pl-3 pr-2.5 py-2.5 border-r border-white/10 cursor-pointer shrink-0 hover:text-[#FAD293] transition-colors"
+                        >
+                          {(() => {
+                            const selected =
+                              COUNTRY_CODES.find((c) => c.code === countryCode) ||
+                              COUNTRY_CODES[0];
+                            return (
+                              <>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={`https://flagcdn.com/24x18/${selected.iso}.png`}
+                                  alt={selected.name}
+                                  className="w-4 h-3 object-cover rounded-[2px] shrink-0"
+                                />
+                                <span className="font-medium">{selected.code}</span>
+                              </>
+                            );
+                          })()}
+                          <svg
+                            className={`w-3.5 h-3.5 text-white/50 transition-transform ${
+                              showCountryMenu ? "rotate-180" : ""
+                            }`}
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M19 9l-7 7-7-7"
+                            />
+                          </svg>
+                        </button>
+                        <input
+                          required
+                          name="phone"
+                          value={formData.phone}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/[^\d+\s()-]/g, "");
+                            setFormData((prev) => ({ ...prev, phone: val }));
+                          }}
+                          type="tel"
+                          placeholder={
+                            COUNTRY_CODES.find((c) => c.code === countryCode)
+                              ?.placeholder || "7123456789"
+                          }
+                          className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/30"
+                        />
+                      </div>
+
+                      {showCountryMenu && (
+                        <div className="absolute left-0 right-0 bottom-full mb-1.5 z-50 max-h-52 overflow-y-auto custom-scrollbar rounded-xl border border-[#FAD293]/30 bg-[#12100d] shadow-2xl py-1">
+                          {COUNTRY_CODES.map((c) => (
+                            <button
+                              key={c.name}
+                              type="button"
+                              onClick={() => {
+                                setCountryCode(c.code);
+                                setShowCountryMenu(false);
+                              }}
+                              className={`w-full px-3.5 py-2 text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                countryCode === c.code
+                                  ? "bg-[#FAD293]/15 text-[#FAD293] font-semibold"
+                                  : "text-white/85 hover:bg-white/5"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={`https://flagcdn.com/24x18/${c.iso}.png`}
+                                  alt={c.name}
+                                  className="w-5 h-3.5 object-cover rounded-[2px] shrink-0"
+                                />
+                                <span className="truncate">{c.name}</span>
+                              </span>
+                              <span className="text-white/60 font-mono text-xs shrink-0">
+                                {c.code}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
-                    <div>
+                    <div className="sm:col-span-4">
                       <label className="text-xs text-white/60 mb-1 block font-medium">
                         Gender
                       </label>
@@ -424,9 +540,9 @@ function GetStartedContent() {
                         onChange={handleInputChange}
                         className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#FAD293]/60 transition-colors appearance-none"
                       >
-                        <option value="male">Male</option>
-                        <option value="female">Female</option>
-                        <option value="other">Other</option>
+                        <option value="male" className="bg-[#12100d] text-white">Male</option>
+                        <option value="female" className="bg-[#12100d] text-white">Female</option>
+                        <option value="other" className="bg-[#12100d] text-white">Other</option>
                       </select>
                     </div>
                   </div>
@@ -507,7 +623,7 @@ function GetStartedContent() {
                       href="/login"
                       className="text-[#FAD293] hover:underline font-medium ml-1"
                     >
-                      Sign in
+                      Log in
                     </Link>
                   </p>
                 </form>

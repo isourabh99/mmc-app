@@ -1,4 +1,4 @@
-import apiClient from "@/lib/http/apiClient";
+import apiClient, { getApiBaseUrl } from "@/lib/http/apiClient";
 import { triggerDevicePushNotification } from "@/lib/firebase";
 import {
   isFakeDummyId,
@@ -9,9 +9,11 @@ import {
   UnifiedBookingItem,
 } from "@/lib/service/bookings.api";
 import { getCustomerEstimates, normalizeEstimateImageUrl } from "@/lib/service/estimate.api";
+import { getStoredZoneId } from "@/lib/service/zone.service";
 
 export interface BookingNotification {
   id: string;
+  backendNotificationId?: string;
   bookingId: string | number;
   readableId?: number | string;
   bookingType: "car" | "regular" | "quote" | "estimate";
@@ -32,7 +34,7 @@ export interface BookingNotification {
   read: boolean;
   targetUrl?: string;
   image?: string | null;
-  actionType?: "quote" | "estimate" | "question" | "close" | "booking";
+  actionType?: "quote" | "estimate" | "question" | "close" | "booking" | "service" | "general";
   actionButtonText?: string;
   fareBreakdown?: { label: string; amount: string }[];
   totalFare?: string;
@@ -689,6 +691,119 @@ function normalizeBidNotification(
 }
 
 /**
+ * Track notification click
+ * POST /customer/notification/track-click
+ * { "notification_id": "..." }
+ */
+export async function trackNotificationClick(notificationId: string): Promise<boolean> {
+  if (!notificationId) return false;
+  const cleanId = String(notificationId).replace(/^notif-(api|fcm)-/, "").trim();
+  if (!cleanId || cleanId.startsWith("notif-") || cleanId.startsWith("reg-")) return false;
+
+  const token =
+    typeof window !== "undefined"
+      ? localStorage.getItem("token") ||
+        localStorage.getItem("auth_token") ||
+        localStorage.getItem("mmc_token") ||
+        localStorage.getItem("user_token")
+      : null;
+  if (!token) return false;
+
+  try {
+    const apiBase = getApiBaseUrl() || "https://mmcclub.co.uk/backend/api/v1";
+    const zoneId = getStoredZoneId();
+    await fetch(`${apiBase}/customer/notification/track-click`, {
+      method: "POST",
+      keepalive: true,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+        zoneid: zoneId,
+      },
+      body: JSON.stringify({
+        notification_id: cleanId,
+      }),
+    });
+    return true;
+  } catch (err: any) {
+    console.warn("trackNotificationClick error:", err?.message || err);
+    return false;
+  }
+}
+
+/**
+ * Mark a notification as read on backend
+ * POST /customer/notification/mark-read
+ * { "notification_id": "..." }
+ */
+export async function markNotificationAsReadBackend(notificationId: string): Promise<boolean> {
+  if (!notificationId) return false;
+  const cleanId = String(notificationId).replace(/^notif-(api|fcm)-/, "").trim();
+  if (!cleanId || cleanId.startsWith("notif-") || cleanId.startsWith("reg-")) return false;
+
+  const token =
+    typeof window !== "undefined"
+      ? localStorage.getItem("token") ||
+        localStorage.getItem("auth_token") ||
+        localStorage.getItem("mmc_token") ||
+        localStorage.getItem("user_token")
+      : null;
+  if (!token) return false;
+
+  try {
+    await apiClient.post(
+      "/customer/notification/mark-read",
+      {
+        notification_id: cleanId,
+      },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+      }
+    );
+    return true;
+  } catch (err: any) {
+    console.warn("markNotificationAsReadBackend error:", err?.response?.data || err?.message || err);
+    return false;
+  }
+}
+
+/**
+ * Mark all notifications as read on backend
+ * POST /customer/notification/mark-all-read
+ */
+export async function markAllNotificationsAsReadBackend(): Promise<boolean> {
+  const token =
+    typeof window !== "undefined"
+      ? localStorage.getItem("token") ||
+        localStorage.getItem("auth_token") ||
+        localStorage.getItem("mmc_token") ||
+        localStorage.getItem("user_token")
+      : null;
+  if (!token) return false;
+
+  try {
+    await apiClient.post(
+      "/customer/notification/mark-all-read",
+      {},
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+      }
+    );
+    return true;
+  } catch (err: any) {
+    console.warn("markAllNotificationsAsReadBackend error:", err?.response?.data || err?.message || err);
+    return false;
+  }
+}
+
+/**
  * Direct call to GET /customer/notification?limit=10&offset=1
  * curl --location 'https://mmcclub.co.uk/backend/api/v1/customer/notification?limit=10&offset=1' \
  * --header 'Accept: application/json' \
@@ -727,6 +842,7 @@ export async function fetchCustomerBackendNotifications(
       content?.notifications ||
       (Array.isArray(content) ? content : []) ||
       res.data?.data ||
+      (Array.isArray(res.data) ? res.data : []) ||
       [];
 
     return {
@@ -892,17 +1008,125 @@ export function extractFareBreakdown(item: any): {
   return { breakdown, totalFare };
 }
 
+export const CATEGORY_ID_ROUTE_MAP: Record<string, string> = {
+  "e1fb2dae-c233-4b45-852b-8253373e06d7": "/services/alloy-wheel",       // Alloy Refurbishment
+  "dbafef35-cfa4-4757-90f4-ddbf568d5d83": "/services/bodywork",          // Bodywork Repairs
+  "35f3a758-c66b-444e-83fb-9325a345e2db": "/car-hire",                   // Car Hire
+  "fd6a04cf-3803-4a9b-a830-6cfa9c3c48d4": "/services/Chauffeur",         // Chauffeur
+  "860791e7-ed6d-46ca-992c-1348dd4c42ad": "/emergency-assistance",       // Emergency Vehicle Assistance
+  "b0a78f28-5281-4284-a50d-781d4592b1c4": "/services/mechanical",        // Mechanic
+  "675fb918-9d0c-4ee5-9a0a-904b42651033": "/services/modification",      // Modifications
+  "5d98d5c9-509e-4ab7-859d-806174384e27": "/services/tyre-fittings",     // Tyre Fittings
+  "812a149b-2ccd-43ef-901a-a665f2ff78ea": "/services/valet-wash",        // Valet / Detailing
+};
+
+export function resolveCategoryRoute(categoryId?: string | null): string {
+  if (!categoryId) return "";
+  const cleanId = String(categoryId).trim().toLowerCase();
+  if (CATEGORY_ID_ROUTE_MAP[cleanId]) {
+    return CATEGORY_ID_ROUTE_MAP[cleanId];
+  }
+  return `/services?categoryId=${encodeURIComponent(cleanId)}`;
+}
+
 /**
  * Resolves notification action type, button text, and redirection target
  */
 export function resolveNotificationActionType(item: any): {
-  actionType: "quote" | "estimate" | "question" | "close" | "booking";
+  actionType: "quote" | "estimate" | "question" | "close" | "booking" | "service" | "general";
   actionButtonText: string;
   targetUrl: string;
 } {
   const title = String(item.title || "").toLowerCase();
   const desc = String(item.description || "").toLowerCase();
   const combined = `${title} ${desc}`;
+
+  const onTapAction = String(
+    item.on_tap_action || item.data?.on_tap_action || ""
+  )
+    .trim()
+    .toLowerCase();
+
+  const categoryId = String(
+    item.category_id || item.data?.category_id || ""
+  ).trim();
+
+  // 0. Explicit category_id or on_tap_action deep link from admin/backend
+  if (categoryId) {
+    const categoryRoute = resolveCategoryRoute(categoryId);
+    if (categoryRoute) {
+      return {
+        actionType: "service",
+        actionButtonText: onTapAction === "quote_form" ? "Open Quote Form" : "Open Service",
+        targetUrl: categoryRoute,
+      };
+    }
+  }
+
+  if (onTapAction === "quote_form") {
+    return {
+      actionType: "service",
+      actionButtonText: "Open Quote Form",
+      targetUrl: "/services",
+    };
+  }
+
+  if (onTapAction === "general") {
+    return {
+      actionType: "general",
+      actionButtonText: "Go to Dashboard",
+      targetUrl: "/",
+    };
+  }
+
+  if (onTapAction === "estimates" || onTapAction === "estimate") {
+    const estId =
+      item.data?.link_token ||
+      item.data?.estimate_token ||
+      item.data?.token ||
+      item.data?.estimate_id ||
+      item.data?.id ||
+      item.estimate_id ||
+      item.reference_id;
+    return {
+      actionType: "estimate",
+      actionButtonText: "View Estimate",
+      targetUrl: estId ? `/estimate/${encodeURIComponent(String(estId))}` : "/estimate",
+    };
+  }
+
+  if (onTapAction === "quotes" || onTapAction === "my_quotes") {
+    return {
+      actionType: "quote",
+      actionButtonText: "View Quote Bids",
+      targetUrl: "/account?tab=quotes",
+    };
+  }
+
+  if (onTapAction === "bookings" || onTapAction === "booking") {
+    const bId = item.booking_id || item.reference_id || item.data?.booking_id;
+    return {
+      actionType: "booking",
+      actionButtonText: "View Booking",
+      targetUrl: bId ? `/account?tab=bookings&bookingId=${encodeURIComponent(String(bId))}` : "/account?tab=bookings",
+    };
+  }
+
+  if (onTapAction === "wallet") {
+    return {
+      actionType: "general",
+      actionButtonText: "Open Wallet",
+      targetUrl: "/account?tab=wallet",
+    };
+  }
+
+  if (onTapAction === "profile") {
+    return {
+      actionType: "general",
+      actionButtonText: "Open Profile",
+      targetUrl: "/account?tab=profile",
+    };
+  }
 
   // 1. Provider estimate / quotation offer sent directly by a provider
   // e.g. "Provider TATA ROHIT has sent you a new quotation of £8,000.00." or title "New Quotation Received"
@@ -911,6 +1135,8 @@ export function resolveNotificationActionType(item: any): {
     item.type === "estimate" ||
     item.data?.estimate_id ||
     item.estimate_id ||
+    item.data?.link_token ||
+    item.data?.estimate_token ||
     combined.includes("has sent you a new quotation") ||
     combined.includes("sent you a new quotation") ||
     combined.includes("sent you an estimate") ||
@@ -919,11 +1145,19 @@ export function resolveNotificationActionType(item: any): {
     combined.includes("quotation of £") ||
     combined.includes("quotation of")
   ) {
+    const estToken = item.data?.link_token || item.data?.estimate_token || item.data?.token;
+    if (estToken) {
+      return {
+        actionType: "estimate",
+        actionButtonText: "View Estimate",
+        targetUrl: `/estimate/${encodeURIComponent(String(estToken))}`,
+      };
+    }
     const estId = item.data?.estimate_id || item.data?.id || item.estimate_id;
     return {
       actionType: "estimate",
       actionButtonText: "View Estimate",
-      targetUrl: estId ? `/account?tab=estimates&estimateId=${encodeURIComponent(String(estId))}` : "/account?tab=estimates",
+      targetUrl: estId ? `/estimate/${encodeURIComponent(String(estId))}` : "/estimate",
     };
   }
 
@@ -991,8 +1225,8 @@ function normalizeBackendCustomerNotification(
   item: any,
   readIds: Set<string>
 ): BookingNotification {
-  const notifId = String(item.id || `api-notif-${Date.now()}`);
-  const id = `notif-api-${notifId}`;
+  const backendNotificationId = String(item.id || item.notification_id || `api-notif-${Date.now()}`);
+  const id = `notif-api-${backendNotificationId}`;
 
   const titleRaw = item.title || "Motor Market Club Update";
   const descRaw = item.description || "";
@@ -1008,7 +1242,7 @@ function normalizeBackendCustomerNotification(
     (!isUuidStr(item.booking_id) ? item.booking_id : null) ||
     item.data?.booking_id ||
     item.booking_id;
-  const readableId = detectedRef || (rawCandidate ? formatToNumericBookingId(rawCandidate) : formatToNumericBookingId(notifId));
+  const readableId = detectedRef || (rawCandidate ? formatToNumericBookingId(rawCandidate) : formatToNumericBookingId(backendNotificationId));
   const bookingId = detectedRef || (!isUuidStr(item.booking_id) ? item.booking_id : null) || readableId;
 
   const { actionType, actionButtonText, targetUrl } = resolveNotificationActionType(item);
@@ -1053,8 +1287,21 @@ function normalizeBackendCustomerNotification(
   const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
   const createdAt = item.created_at || new Date().toISOString();
 
+  const isReadBackend =
+    item.is_read === 1 ||
+    item.is_read === true ||
+    item.read === 1 ||
+    item.read === true ||
+    Boolean(item.read_at);
+
+  const isRead =
+    isReadBackend ||
+    readIds.has(id) ||
+    readIds.has(backendNotificationId);
+
   return {
     id,
+    backendNotificationId,
     bookingId,
     readableId,
     bookingType: category === "car_hire" || category === "chauffeur" ? "car" : (category === "quote" ? "quote" : "regular"),
@@ -1070,7 +1317,7 @@ function normalizeBackendCustomerNotification(
     scheduleTime: item.schedule || "Notice",
     createdAt,
     timeAgo: formatTimeAgo(createdAt),
-    read: readIds.has(id) || readIds.has(notifId),
+    read: isRead,
     targetUrl: targetUrl || (detectedRef || item.booking_id ? `/account?tab=bookings&bookingId=${encodeURIComponent(String(readableId))}` : ""),
     image: imageUrl,
     actionType,
@@ -1152,6 +1399,7 @@ export function saveIncomingFCMNotification(payload: any): BookingNotification |
 
     const newNotif: BookingNotification = {
       id,
+      backendNotificationId: notifId,
       bookingId: payload?.data?.booking_id || payload?.data?.estimate_id || notifId,
       readableId: payload?.data?.readable_id || payload?.data?.booking_id || notifId,
       bookingType: category === "estimate" ? "estimate" : (category === "quote" ? "quote" : "regular"),
@@ -1419,10 +1667,11 @@ async function doFetchBookingNotifications(forceRefresh: boolean = false): Promi
       return candidates.some((c) => userIds.has(c));
     };
 
+    const currentZone = getStoredZoneId();
     const [quoteRes1, quoteRes2] = await Promise.all([
       apiClient.get("/customer/post", {
         params: { limit: 20, offset: 1 },
-        headers: { zoneid: "a1614dbe-4732-11ee-9702-dee6e8d77be4" },
+        headers: { zoneid: currentZone },
         timeout: 8000,
       }).catch(() => null),
       apiClient.get("/customer/post", {
@@ -1464,7 +1713,7 @@ async function doFetchBookingNotifications(forceRefresh: boolean = false): Promi
         apiClient
           .get("/customer/post/bid", {
             params: { post_id: p.id, limit: 10, offset: 1 },
-            headers: { zoneid: "a1614dbe-4732-11ee-9702-dee6e8d77be4" },
+            headers: { zoneid: getStoredZoneId() },
             timeout: 6000,
           })
           .then((res) => {
@@ -1501,18 +1750,22 @@ async function doFetchBookingNotifications(forceRefresh: boolean = false): Promi
 
   const list: BookingNotification[] = [];
 
-  // 1. Convert live customer bookings into notifications
-  rawCustomerBookings.forEach((b) => {
-    const notif = normalizeUnifiedBookingNotification(b, readIds);
-    if (!dismissedIds.has(notif.id) && !dismissedIds.has(String(b.id)) && !dismissedIds.has(String(b.rawId))) {
+  // 1. Convert official backend notifications from GET /customer/notification?limit=10&offset=1 (PRIMARY)
+  rawBackendNotifications.forEach((item) => {
+    const notif = normalizeBackendCustomerNotification(item, readIds);
+    const titleLower = String(notif.title || "").toLowerCase();
+    if (titleLower.includes("customer notification for provider bid offer")) {
+      return;
+    }
+    if (!dismissedIds.has(notif.id) && !dismissedIds.has(String(item.id))) {
       list.push(notif);
     }
   });
 
-  // 2. Convert official backend notifications from GET /customer/notification?limit=10&offset=1
-  rawBackendNotifications.forEach((item) => {
-    const notif = normalizeBackendCustomerNotification(item, readIds);
-    if (!dismissedIds.has(notif.id) && !dismissedIds.has(String(item.id))) {
+  // 2. Convert live customer bookings into notifications
+  rawCustomerBookings.forEach((b) => {
+    const notif = normalizeUnifiedBookingNotification(b, readIds);
+    if (!dismissedIds.has(notif.id) && !dismissedIds.has(String(b.id)) && !dismissedIds.has(String(b.rawId))) {
       list.push(notif);
     }
   });
@@ -1657,7 +1910,11 @@ async function doFetchBookingNotifications(forceRefresh: boolean = false): Promi
 
   for (const item of list) {
     const dedupeKey =
-      item.category === "estimate"
+      item.backendNotificationId
+        ? `api_${String(item.backendNotificationId).toLowerCase().trim()}`
+        : item.id.startsWith("notif-api-")
+        ? `api_${String(item.id).toLowerCase().trim()}`
+        : item.category === "estimate"
         ? `estimate_${String(item.bookingId || item.id).toLowerCase().trim()}`
         : item.category === "quote"
         ? `quote_${String(item.id).toLowerCase().trim()}`
@@ -1725,25 +1982,53 @@ async function doFetchBookingNotifications(forceRefresh: boolean = false): Promi
 }
 
 /**
- * Mark a single notification as read
+ * Mark a single notification as read (updates locally and syncs with backend POST /customer/notification/mark-read)
  */
-export function markNotificationAsRead(id: string): void {
+export async function markNotificationAsRead(id: string, backendId?: string): Promise<void> {
   if (typeof window === "undefined") return;
   const readIds = getReadNotificationIds();
   readIds.add(id);
+  if (backendId) readIds.add(backendId);
   localStorage.setItem(getUserStorageKey(READ_STORAGE_KEY), JSON.stringify(Array.from(readIds)));
   window.dispatchEvent(new CustomEvent("mmc-notifications-updated"));
+
+  const targetBackendId =
+    backendId ||
+    (isUuidStr(id)
+      ? id
+      : id.startsWith("notif-api-")
+      ? id.replace("notif-api-", "")
+      : id.startsWith("notif-fcm-")
+      ? id.replace("notif-fcm-", "")
+      : undefined);
+
+  if (targetBackendId && !targetBackendId.startsWith("notif-")) {
+    try {
+      await markNotificationAsReadBackend(targetBackendId);
+    } catch (e) {
+      console.warn("markNotificationAsRead error:", e);
+    }
+  }
 }
 
 /**
- * Mark all notifications as read
+ * Mark all notifications as read (updates locally and syncs with backend POST /customer/notification/mark-all-read)
  */
-export function markAllNotificationsAsRead(notifications: BookingNotification[]): void {
+export async function markAllNotificationsAsRead(notifications: BookingNotification[]): Promise<void> {
   if (typeof window === "undefined") return;
   const readIds = getReadNotificationIds();
-  notifications.forEach((n) => readIds.add(n.id));
+  notifications.forEach((n) => {
+    readIds.add(n.id);
+    if (n.backendNotificationId) readIds.add(n.backendNotificationId);
+  });
   localStorage.setItem(getUserStorageKey(READ_STORAGE_KEY), JSON.stringify(Array.from(readIds)));
   window.dispatchEvent(new CustomEvent("mmc-notifications-updated"));
+
+  try {
+    await markAllNotificationsAsReadBackend();
+  } catch (e) {
+    console.warn("markAllNotificationsAsRead error:", e);
+  }
 }
 
 /**

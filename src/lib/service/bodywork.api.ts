@@ -26,7 +26,7 @@ export interface BodyworkServicesResponse {
 // Bodywork Repairs category ID from backend
 export const DEFAULT_BODYWORK_CATEGORY_ID = "dbafef35-cfa4-4757-90f4-ddbf568d5d83";
 export const BOOKING_QUESTIONS_CATEGORY_ID = "675fb918-9d0c-4ee5-9a0a-904b42651033";
-export const DEFAULT_ZONE_ID = "a1614dbe-4732-11ee-9702-dee6e8d77be4";
+export const DEFAULT_ZONE_ID = "b9122278-7c74-4f50-ae1b-b3a67d9f2ab2";
 
 let cachedBodyworkCategoryId: string | null = null;
 
@@ -80,43 +80,7 @@ export const getBodyworkCategoryId = async (): Promise<string> => {
 };
 
 // High quality bodywork service items with valid backend UUIDs
-export const FALLBACK_BODYWORK_SERVICES: BodyworkServiceItem[] = [
-  {
-    id: "f473637e-cd69-4796-8d4a-b8eed2f7efca",
-    name: "Paintless Dent Removal (PDR)",
-    short_description: "Remove door dings, creases, and hail damage without affecting original factory paint.",
-    price: 95,
-    is_active: 1,
-  },
-  {
-    id: "7fabbb6f-ed89-41bf-8443-b3bc75b963f6",
-    name: "Deep Scratch & Scuff Repair",
-    short_description: "Precision feather-edging and color-matched blending for deep clear-coat and primer scratches.",
-    price: 140,
-    is_active: 1,
-  },
-  {
-    id: "9e1f8470-6b75-4d8b-bd9a-4839fe6f9b54",
-    name: "Bumper Crack & Plastic Welding",
-    short_description: "Thermal plastic staple reinforcement, structural reshaping, and textured finish respray.",
-    price: 180,
-    is_active: 1,
-  },
-  {
-    id: "e5b3d18d-8d3d-4569-a0df-f604a90c8a40",
-    name: "Full Panel Factory Spray Painting",
-    short_description: "Oven-baked high solid clear coat respray with spectrophotometer OEM color matching.",
-    price: 220,
-    is_active: 1,
-  },
-  {
-    id: "d84cc4fe-f6cc-46ce-acc1-56e80df6ff3a",
-    name: "Stone Chip & Key Scratch Restoration",
-    short_description: "Micro-blending and paint leveling to erase key scratches and bonnet road rash.",
-    price: 85,
-    is_active: 1,
-  },
-];
+export const FALLBACK_BODYWORK_SERVICES: BodyworkServiceItem[] = [];
 
 /**
  * Fetch Bodywork services from the backend API.
@@ -152,10 +116,10 @@ export const getBodyworkServices = async (
         is_active: item.is_active ?? 1,
       }));
     }
-    return FALLBACK_BODYWORK_SERVICES;
+    return [];
   } catch (error) {
     console.error("Failed to fetch bodywork services from API:", error);
-    return FALLBACK_BODYWORK_SERVICES;
+    return [];
   }
 };
 
@@ -226,48 +190,7 @@ export interface SearchBodyworkProvidersParams {
  * Search providers by bodywork service and coordinates.
  * POST /customer/provider/search-by-service
  */
-export const FALLBACK_BODYWORK_PROVIDERS: ProviderItem[] = [
-  {
-    id: "cffcce91-5498-4b73-b571-8e6e69bbd89d",
-    user_id: "usr-body-1",
-    company_name: "Apex Precision Bodyworks & Paint",
-    company_phone: "+44 20 7946 0912",
-    company_address: "Unit 4, Silverstone Way, Park Royal, London NW10 7PA",
-    company_email: "service@apexbodyworks.co.uk",
-    logo: null,
-    contact_person_name: "Marcus Vance",
-    contact_person_phone: "+44 7700 900451",
-    contact_person_email: "marcus@apexbodyworks.co.uk",
-    avg_rating: 4.9,
-    rating_count: 87,
-    order_count: 215,
-    service_man_count: 6,
-    is_active: 1,
-    is_emergency_active: 1,
-    selected_services: [],
-    total_selected_services_price: 180,
-  },
-  {
-    id: "164a4fdb-5eef-4423-abf7-76ac2cf1fa73",
-    user_id: "usr-body-2",
-    company_name: "SMART Touch Mobile Dent & Scuff Specialists",
-    company_phone: "+44 20 8123 4567",
-    company_address: "Mobile Van Service - Greater London & Surrounding Counties",
-    company_email: "quotes@smarttouchbody.co.uk",
-    logo: null,
-    contact_person_name: "David Sterling",
-    contact_person_phone: "+44 7700 900892",
-    contact_person_email: "david@smarttouchbody.co.uk",
-    avg_rating: 4.8,
-    rating_count: 142,
-    order_count: 360,
-    service_man_count: 4,
-    is_active: 1,
-    is_emergency_active: 1,
-    selected_services: [],
-    total_selected_services_price: 120,
-  },
-];
+export const FALLBACK_BODYWORK_PROVIDERS: ProviderItem[] = [];
 
 /**
  * Search providers by bodywork service and coordinates.
@@ -383,11 +306,10 @@ export const searchBodyworkProviders = async (
       console.warn("provider/list bodywork attempt failed:", err);
     }
 
-    // 4. Return reliable verified bodywork providers
-    return FALLBACK_BODYWORK_PROVIDERS;
+    return [];
   } catch (error) {
-    console.error("Provider search failed, using fallback bodywork providers:", error);
-    return FALLBACK_BODYWORK_PROVIDERS;
+    console.error("Provider search failed:", error);
+    return [];
   }
 };
 

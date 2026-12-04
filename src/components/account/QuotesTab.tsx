@@ -219,11 +219,11 @@ export const QuotesTab: React.FC = () => {
         <div className="absolute inset-0 bg-gradient-to-t from-[#14100c]/40 via-transparent to-transparent pointer-events-none" />
       </div>
 
-      {/* Gold Top Banner (Matching mobile app reference media_1793860115662_3b606dcc.png) */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#FAD293] via-[#E8AF66] to-[#CEA46B] p-4 sm:p-6 shadow-xl flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-black/15 border border-black/10 flex items-center justify-center shrink-0 shadow-inner">
-            <FileText className="w-6 h-6 sm:w-7 sm:h-7 text-zinc-950" />
+      {/* Gold Top Banner */}
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#FAD293] via-[#E8AF66] to-[#CEA46B] p-4 sm:p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-black/15 border border-black/10 flex items-center justify-center shrink-0 shadow-inner">
+            <FileText className="w-5 h-5 sm:w-7 sm:h-7 text-zinc-950" />
           </div>
           <div className="min-w-0">
             <h3 className="text-base sm:text-xl font-black text-zinc-950 tracking-tight truncate">
@@ -235,16 +235,16 @@ export const QuotesTab: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center justify-end gap-2 shrink-0 w-full sm:w-auto">
           <button
             type="button"
             onClick={handleRefresh}
             disabled={loading || refreshing}
-            className="p-2 sm:px-3 sm:py-2 rounded-xl bg-black/10 hover:bg-black/20 text-zinc-950 font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl bg-black/10 hover:bg-black/20 text-zinc-950 font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
             title="Refresh Quotes"
           >
             <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
-            <span className="hidden sm:inline">Refresh</span>
+            <span>Refresh</span>
           </button>
           <Link
             href="/services/bodywork"
@@ -414,7 +414,7 @@ export const QuotesTab: React.FC = () => {
                             )}
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 pt-1">
+                          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 pt-1">
                             {/* Decline Offer Button */}
                             <button
                               type="button"
@@ -469,7 +469,7 @@ export const QuotesTab: React.FC = () => {
       ) : (
         /* ─── Quotes List (Matching mobile app cards media_1793860115662_3b606dcc.png) ─── */
         <div className="space-y-4">
-          <div className="flex items-center justify-between px-1">
+          <div className="flex items-center justify-between flex-wrap gap-2 px-1">
             <h3 className="text-sm sm:text-base font-black text-white tracking-wide">
               {quotes.length} Quote Request{quotes.length !== 1 ? "s" : ""}
             </h3>
@@ -497,9 +497,9 @@ export const QuotesTab: React.FC = () => {
                   <div className="absolute -top-px inset-x-8 h-[1px] bg-gradient-to-r from-transparent via-[#f2cb87]/20 group-hover:via-[#f2cb87]/40 to-transparent transition-all duration-300 pointer-events-none" />
 
                   {/* 1. Header Row: Category Name + Status Pill */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h4 className="text-base sm:text-lg font-black text-white tracking-tight group-hover:text-[#FAD293] transition-colors">
+                  <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+                    <div className="min-w-0">
+                      <h4 className="text-base sm:text-lg font-black text-white tracking-tight group-hover:text-[#FAD293] transition-colors truncate">
                         {categoryTitle}
                       </h4>
                       <p className="text-[11px] sm:text-xs text-white/50 mt-0.5">
@@ -572,28 +572,40 @@ export const QuotesTab: React.FC = () => {
                   </div>
 
                   {/* 4. Details: Service Details, Damage, Preferred Date */}
-                  <div className="space-y-1.5 text-xs pt-1 border-t border-white/[0.04]">
-                    <div className="flex items-start gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-3 border-t border-white/[0.06]">
+                    <div className="flex items-start gap-2 min-w-0">
                       <Wrench size={13} className="text-[#f2cb87]/70 shrink-0 mt-0.5" />
-                      <span className="text-white/50 shrink-0">Service Details:</span>
-                      <span className="font-bold text-white line-clamp-1">
-                        {q.service_description || "Vehicle quotation request"}
-                      </span>
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-white/40 block">
+                          Service Details
+                        </span>
+                        <span className="font-semibold text-white line-clamp-2">
+                          {q.service_description || "Vehicle quotation request"}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex items-start gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
                       <AlertTriangle size={13} className="text-amber-400/80 shrink-0 mt-0.5" />
-                      <span className="text-white/50 shrink-0">Damage:</span>
-                      <span className="font-bold text-white line-clamp-1">
-                        {q.damage_description || "Inspection request"}
-                      </span>
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-white/40 block">
+                          Damage
+                        </span>
+                        <span className="font-semibold text-white line-clamp-2">
+                          {q.damage_description || "Inspection request"}
+                        </span>
+                      </div>
                     </div>
 
                     {scheduleFormatted && (
-                      <div className="flex items-start gap-2">
+                      <div className="flex items-start gap-2 min-w-0 sm:col-span-2">
                         <CalendarDays size={13} className="text-[#f2cb87]/70 shrink-0 mt-0.5" />
-                        <span className="text-white/50 shrink-0">Preferred Date:</span>
-                        <span className="font-bold text-[#f2cb87]">{scheduleFormatted}</span>
+                        <div className="min-w-0">
+                          <span className="text-[10px] uppercase tracking-wider text-white/40 block">
+                            Preferred Date
+                          </span>
+                          <span className="font-bold text-[#f2cb87]">{scheduleFormatted}</span>
+                        </div>
                       </div>
                     )}
                   </div>

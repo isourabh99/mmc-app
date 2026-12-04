@@ -54,104 +54,7 @@ interface EmergencyProviderSelectionStepProps {
 }
 
 // Fallback providers from the live curl response
-const FALLBACK_PROVIDERS = [
-  {
-    id: "cffcce91-5498-4b73-b571-8e6e69bbd89d",
-    company_name: "TATA ROHIT",
-    company_phone: "+916263626362",
-    company_address: "Silbury House, Sydenham Hill, London, SE26 6TU",
-    company_email: "rohitbellway12@gmail.com",
-    logo_full_path:
-      "https://mmcclub.co.uk/backend/storage/app/public/provider/logo/2026-03-05-69a92b9b3230d.png",
-    avg_rating: 5,
-    rating_count: 2,
-    total_selected_services_price: 50,
-    estimated_time: "25 min",
-    distance_formatted: "1.2 miles away",
-    selected_services: [
-      {
-        service_id: "1e5455a9-62f8-4489-bfa8-4eb52d033a7d",
-        service_name: "Tyre Emergency Service",
-        variations: [
-          { variant_key: "puncture", variant: "Puncture", price: 50 },
-          { variant_key: "burst-tyre", variant: "Burst Tyre", price: 100 },
-        ],
-      },
-    ],
-  },
-  {
-    id: "9bf5a7b0-4a81-44f9-a621-d41bff15cf9e",
-    company_name: "motor market connect club",
-    company_phone: "+102083122542",
-    company_address: "Silbury House, Sydenham Hill, London, SE26 6TU",
-    company_email: "million307@hotmail.com",
-    logo_full_path:
-      "https://mmcclub.co.uk/backend/storage/app/public/provider/logo/2026-08-20-6a87446f82345.png",
-    avg_rating: 4.9,
-    rating_count: 14,
-    total_selected_services_price: 80,
-    estimated_time: "40 min",
-    distance_formatted: "2.3 miles away",
-    selected_services: [
-      {
-        service_id: "1e5455a9-62f8-4489-bfa8-4eb52d033a7d",
-        service_name: "Tyre Emergency Service",
-        variations: [
-          { variant_key: "puncture", variant: "Puncture", price: 80 },
-          { variant_key: "burst-tyre", variant: "Burst Tyre", price: 150 },
-        ],
-      },
-    ],
-  },
-  {
-    id: "9b1d7cc4-6f97-4b80-8931-9167c3bc3c15",
-    company_name: "Test Company Ltd",
-    company_phone: "+919876543210",
-    company_address: "123 Main Street, London",
-    company_email: "company@test.com",
-    logo_full_path:
-      "https://mmcclub.co.uk/backend/storage/app/public/provider/logo/2026-01-19-696db787ec8d0.png",
-    avg_rating: 4.8,
-    rating_count: 8,
-    total_selected_services_price: 120,
-    estimated_time: "25 min",
-    distance_formatted: "0.8 miles away",
-    selected_services: [
-      {
-        service_id: "1e5455a9-62f8-4489-bfa8-4eb52d033a7d",
-        service_name: "Tyre Emergency Service",
-        variations: [
-          { variant_key: "puncture", variant: "Puncture", price: 120 },
-          { variant_key: "burst-tyre", variant: "Burst Tyre", price: 220 },
-        ],
-      },
-    ],
-  },
-  {
-    id: "f32d2b88-0014-4f8b-909f-097f23b13af0",
-    company_name: "Atif Alam Roadside Assist",
-    company_phone: "+919876543210",
-    company_address: "London, UK",
-    company_email: "workdeveloperid2728@gmail.com",
-    logo_full_path:
-      "https://mmcclub.co.uk/backend/storage/app/public/provider/logo/2026-07-31-6a6c33b8694c3.png",
-    avg_rating: 4.7,
-    rating_count: 6,
-    total_selected_services_price: 100,
-    estimated_time: "1.5 hours",
-    distance_formatted: "3.5 miles away",
-    selected_services: [
-      {
-        service_id: "1e5455a9-62f8-4489-bfa8-4eb52d033a7d",
-        service_name: "Tyre Emergency Service",
-        variations: [
-          { variant_key: "puncture", variant: "Puncture", price: 100 },
-          { variant_key: "burst-tyre", variant: "Burst Tyre", price: 200 },
-        ],
-      },
-    ],
-  },
-];
+const FALLBACK_PROVIDERS: any[] = [];
 
 export const EmergencyProviderSelectionStep: React.FC<EmergencyProviderSelectionStepProps> = ({
   onBack,
@@ -186,9 +89,9 @@ export const EmergencyProviderSelectionStep: React.FC<EmergencyProviderSelection
   const [assistanceType, setAssistanceType] = useState<"mobile_tyre" | "recovery_truck">("mobile_tyre");
 
   // Live Providers from API
-  const [providers, setProviders] = useState<any[]>(FALLBACK_PROVIDERS);
+  const [providers, setProviders] = useState<any[]>([]);
   const [isLoadingProviders, setIsLoadingProviders] = useState<boolean>(false);
-  const [selectedProvider, setSelectedProvider] = useState<any>(FALLBACK_PROVIDERS[0]);
+  const [selectedProvider, setSelectedProvider] = useState<any>(null);
 
   // Payment Selection Modal
   const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
@@ -259,7 +162,7 @@ export const EmergencyProviderSelectionStep: React.FC<EmergencyProviderSelection
       const results = await searchTyreProviders({
         service_id: TYRE_EMERGENCY_SERVICE_ID,
         answers: [assistanceType === "recovery_truck" ? "Recovery Truck" : "Mobile Tyre Service"],
-        car_registration_number: vehicleReg || "UK22-XYZ-9999",
+        car_registration_number: vehicleReg ,
         damage_description: customSituation || damageDesc,
         latitude,
         longitude,
@@ -337,13 +240,9 @@ export const EmergencyProviderSelectionStep: React.FC<EmergencyProviderSelection
     setIsProcessingPayment(true);
     const isPartialNum = isPartialPayment ? 1 : 0;
     const provId = (selectedProvider?.id && isUuid(selectedProvider.id)) ? selectedProvider.id : DEFAULT_PROVIDER_ID;
-    const effectiveZoneId = DEFAULT_ZONE_ID;
-    if (typeof window !== "undefined") {
-      localStorage.setItem("zone_id", effectiveZoneId);
-      localStorage.removeItem("zoneid");
-      localStorage.removeItem("zoneId");
-      localStorage.removeItem("zone-id");
-    }
+    const effectiveZoneId =
+      (typeof window !== "undefined" ? localStorage.getItem("zone_id") || localStorage.getItem("zoneid") : null) ||
+      DEFAULT_ZONE_ID;
 
     const totalAmount = Number(currentPrice || selectedProvider?.total_selected_services_price || 50);
     const depositAmt = isPartialNum === 1 ? Number((totalAmount * 0.25).toFixed(2)) : totalAmount;

@@ -1,46 +1,57 @@
 "use client";
 
 import { useEffect } from "react";
+import { fetchZoneIdFromCoordinates } from "@/lib/service/zone.service";
 
 export default function LocationPermission() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    try {
-      // 1. Clean up duplicate zone keys and temporary location items from localStorage
-      const junkKeys = [
-        "zoneid",
-        "zoneId",
-        "zone-id",
-        "user_lat",
-        "user_lon",
-        "user_postcode",
-        "user_street",
-        "user_address",
-        "street",
-        "city",
-        "house",
-        "floor",
-        "zone_last_fetched",
-        "zone_name",
-      ];
-      junkKeys.forEach((key) => {
-        if (localStorage.getItem(key) !== null) {
-          localStorage.removeItem(key);
-        }
-      });
-
-      // 2. Ensure only single standardized zone_id exists with correct live zone
-      const currentZone = localStorage.getItem("zone_id");
-      if (
-        !currentZone ||
-        currentZone === "undefined" ||
-        currentZone === "null" ||
-        currentZone === "c5b64f38-90ac-49f3-858c-d8dae5c0a53f"
-      ) {
-        localStorage.setItem("zone_id", "a1614dbe-4732-11ee-9702-dee6e8d77be4");
+    // 1. Clean up duplicate bad zone keys from localStorage
+    const junkKeys = ["zoneid", "zoneId", "zone-id"];
+    junkKeys.forEach((key) => {
+      if (localStorage.getItem(key) !== null) {
+        localStorage.removeItem(key);
       }
-    } catch {}
+    });
+
+    // 2. Function to fetch and set zone from coordinates
+    const updateZone = async (lat: number, lng: number) => {
+      try {
+        const zoneId = await fetchZoneIdFromCoordinates(lat, lng);
+        if (zoneId) {
+          localStorage.setItem("zone_id", zoneId);
+          localStorage.setItem("user_lat", String(lat));
+          localStorage.setItem("user_lon", String(lng));
+          window.dispatchEvent(
+            new CustomEvent("location-updated", { detail: { lat, lng, zoneId } })
+          );
+        }
+      } catch (e) {
+        console.warn("[LocationPermission] Failed to fetch zone:", e);
+      }
+    };
+
+    // 3. Request current browser position when location permission is granted / requested
+    if ("geolocation" in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          updateZone(latitude, longitude);
+        },
+        () => {
+          // Fallback to stored or default coordinates
+          const storedLat = Number(localStorage.getItem("user_lat")) || 22.7082;
+          const storedLng = Number(localStorage.getItem("user_lon")) || 75.9878;
+          updateZone(storedLat, storedLng);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    } else {
+      const storedLat = Number(localStorage.getItem("user_lat")) || 22.7082;
+      const storedLng = Number(localStorage.getItem("user_lon")) || 75.9878;
+      updateZone(storedLat, storedLng);
+    }
   }, []);
 
   return null;

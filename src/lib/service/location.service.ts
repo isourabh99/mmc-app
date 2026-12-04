@@ -137,6 +137,9 @@ export interface DetailedGeocodeResult {
   country: string;
   latitude: number;
   longitude: number;
+  formattedAddress?: string;
+  houseNumber?: string;
+  postcode?: string;
 }
 
 /**
@@ -195,6 +198,9 @@ export const reverseGeocodeDetailed = async (
         country,
         latitude,
         longitude,
+        formattedAddress: address,
+        houseNumber: house,
+        postcode: zip_code,
       };
     }
   } catch (err) {
@@ -234,6 +240,9 @@ export const reverseGeocodeDetailed = async (
         country,
         latitude,
         longitude,
+        formattedAddress: parts.join(", ") || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+        houseNumber: "",
+        postcode: zip_code,
       };
     }
   } catch (err) {

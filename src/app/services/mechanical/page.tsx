@@ -100,7 +100,7 @@ export default function MechanicalPage() {
   // Categories & Services state
   const [categories, setCategories] = useState<MechanicalCategoryItem[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(FALLBACK_MECHANICAL_CATEGORY_ID);
-  const [services, setServices] = useState<MechanicalServiceItem[]>(REAL_MECHANICAL_SERVICES);
+  const [services, setServices] = useState<MechanicalServiceItem[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [showServicesDropdown, setShowServicesDropdown] = useState(false);
   const [loadingServices, setLoadingServices] = useState(false);
@@ -212,7 +212,9 @@ export default function MechanicalPage() {
   // ---------------------------------------------------------------------------
   useEffect(() => {
     if (typeof window === "undefined") return;
-    localStorage.setItem("zone_id", DEFAULT_ZONE_ID);
+    if (!localStorage.getItem("zone_id")) {
+      localStorage.setItem("zone_id", DEFAULT_ZONE_ID);
+    }
 
     const storedLat = localStorage.getItem("user_lat");
     const storedLon = localStorage.getItem("user_lon");
@@ -263,11 +265,11 @@ export default function MechanicalPage() {
       try {
         const svcList = await getMechanicalServices(selectedCategoryId);
         if (!isCancelled) {
-          setServices(Array.isArray(svcList) && svcList.length > 0 ? svcList : REAL_MECHANICAL_SERVICES);
+          setServices(Array.isArray(svcList) ? svcList : []);
         }
       } catch (err) {
         console.error("Failed to load services for category:", err);
-        if (!isCancelled) setServices(REAL_MECHANICAL_SERVICES);
+        if (!isCancelled) setServices([]);
       } finally {
         if (!isCancelled) setLoadingServices(false);
       }
@@ -1092,7 +1094,7 @@ export default function MechanicalPage() {
                             </div>
                           ) : services.length === 0 ? (
                             <div className="py-6 text-center text-zinc-400 space-y-2">
-                              <p className="text-xs">No services found for this category.</p>
+                              <p className="text-xs font-medium text-zinc-400">No service is available</p>
                             </div>
                           ) : (
                             services.map((item) => {

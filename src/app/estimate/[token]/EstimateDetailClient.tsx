@@ -181,11 +181,7 @@ function EstimateDetailInner() {
     }
   };
 
-  const handlePrint = () => {
-    if (typeof window !== "undefined") {
-      window.print();
-    }
-  };
+ 
 
   const handleAccept = async () => {
     if (!estimate && !tokenParam) return;
@@ -341,15 +337,7 @@ function EstimateDetailInner() {
               <Copy size={13} />
               <span className="hidden sm:inline">Share Link</span>
             </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#14100c] hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white/80 transition cursor-pointer"
-              title="Print estimate"
-            >
-              <Printer size={13} />
-              <span className="hidden sm:inline">Print / PDF</span>
-            </button>
+            
           </div>
         </div>
 

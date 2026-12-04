@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bell,
+  Check,
   CheckCheck,
   RefreshCw,
   X,
@@ -32,6 +33,7 @@ import {
   markAllNotificationsAsRead,
   dismissNotification,
   clearAllNotifications,
+  trackNotificationClick,
 } from "@/lib/service/notifications.api";
 import { formatToNumericBookingId } from "@/lib/service/bookings.api";
 import NotificationDetailModal from "@/components/NotificationDetailModal";
@@ -212,14 +214,24 @@ export default function NotificationCenter({
   }, [isOpen]);
 
   // Handlers
-  const handleMarkAllRead = () => {
-    markAllNotificationsAsRead(notifications);
+  const handleMarkAllRead = async () => {
+    await markAllNotificationsAsRead(notifications);
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnreadCount(0);
   };
 
   const handleNotificationClick = (item: BookingNotification) => {
-    markNotificationAsRead(item.id);
+    const backendId =
+      item.backendNotificationId ||
+      (item.raw?.id ? String(item.raw.id) : undefined);
+
+    if (backendId) {
+      trackNotificationClick(backendId);
+      markNotificationAsRead(item.id, backendId);
+    } else {
+      markNotificationAsRead(item.id);
+    }
+
     setNotifications((prev) =>
       prev.map((n) => (n.id === item.id ? { ...n, read: true } : n))
     );
@@ -244,7 +256,24 @@ export default function NotificationCenter({
       return;
     }
 
+    if (item.targetUrl && !item.targetUrl.includes("bookingId=")) {
+      router.push(item.targetUrl);
+      return;
+    }
+
     setSelectedNotification(item);
+  };
+
+  const handleMarkSingleRead = async (e: React.MouseEvent, item: BookingNotification) => {
+    e.stopPropagation();
+    const backendId =
+      item.backendNotificationId ||
+      (item.raw?.id ? String(item.raw.id) : undefined);
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === item.id ? { ...n, read: true } : n))
+    );
+    setUnreadCount((prev) => (!item.read ? Math.max(0, prev - 1) : prev));
+    await markNotificationAsRead(item.id, backendId);
   };
 
   const handleDismiss = (e: React.MouseEvent, id: string) => {
@@ -596,7 +625,19 @@ export default function NotificationCenter({
                                 {item.timeAgo}
                               </span>
 
-                              <div className="flex items-center gap-2.5">
+                              <div className="flex items-center gap-2">
+                                {!item.read && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleMarkSingleRead(e, item)}
+                                    title="Mark as read"
+                                    className="px-2 py-0.5 rounded-full bg-[#FAD293]/15 hover:bg-[#FAD293]/25 border border-[#FAD293]/35 text-[#FAD293] text-[10px] font-semibold flex items-center gap-1 transition"
+                                  >
+                                    <Check size={10} />
+                                    <span>Mark as read</span>
+                                  </button>
+                                )}
+
                                 {item.actionType === "estimate" || item.category === "estimate" ? (
                                   <span className="text-[#d9a85f] text-xs font-bold hover:underline flex items-center gap-0.5">
                                     View Estimate &gt;

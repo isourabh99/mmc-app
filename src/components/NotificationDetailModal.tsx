@@ -25,7 +25,7 @@ import {
   Tag,
   ChevronRight,
 } from "lucide-react";
-import { BookingNotification, resolveNotificationImageUrl } from "@/lib/service/notifications.api";
+import { BookingNotification, resolveNotificationImageUrl, trackNotificationClick } from "@/lib/service/notifications.api";
 import { formatToNumericBookingId, isUuidStr } from "@/lib/service/bookings.api";
 
 interface NotificationDetailModalProps {
@@ -150,6 +150,13 @@ export default function NotificationDetailModal({
   };
 
   const handleOpenBooking = () => {
+    const backendId =
+      notification.backendNotificationId ||
+      (notification.raw?.id ? String(notification.raw.id) : undefined);
+    if (backendId) {
+      trackNotificationClick(backendId);
+    }
+
     handleClose();
 
     // 1. Provider Estimate notifications -> navigate to Provider Estimates tab
@@ -514,6 +521,13 @@ export default function NotificationDetailModal({
                 <button
                   type="button"
                   onClick={() => {
+                    const backendId =
+                      notification.backendNotificationId ||
+                      (notification.raw?.id ? String(notification.raw.id) : undefined);
+                    if (backendId) {
+                      trackNotificationClick(backendId);
+                    }
+
                     if (notification.actionType === "estimate" || notification.category === "estimate") {
                       router.push(notification.targetUrl || "/account?tab=estimates");
                       handleClose();

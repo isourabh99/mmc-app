@@ -8,7 +8,12 @@ import {
 } from "@/lib/firebase";
 import { useToast } from "@/components/ToastProvider";
 import { updateFCMTokenToBackend } from "@/lib/auth.api";
-import { saveIncomingFCMNotification } from "@/lib/service/notifications.api";
+import {
+  saveIncomingFCMNotification,
+  trackNotificationClick,
+  markNotificationAsRead,
+  resolveNotificationActionType,
+} from "@/lib/service/notifications.api";
 
 export default function FirebaseNotificationListener() {
   const { showToast } = useToast();
@@ -34,21 +39,55 @@ export default function FirebaseNotificationListener() {
   }, []);
 
   useEffect(() => {
-    // 1. Initial sync on mount
+    // 1. Initial sync on mount & check for URL track_click param
     syncToken();
+
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams(window.location.search);
+      const trackClickId = urlParams.get("track_click");
+      if (trackClickId) {
+        trackNotificationClick(trackClickId);
+        markNotificationAsRead(`notif-fcm-${trackClickId}`, trackClickId);
+        urlParams.delete("track_click");
+        const newSearch = urlParams.toString();
+        const cleanUrl =
+          window.location.pathname +
+          (newSearch ? `?${newSearch}` : "") +
+          window.location.hash;
+        window.history.replaceState({}, "", cleanUrl);
+      }
+    }
 
     // 2. Sync whenever auth state changes (e.g. user logs in)
     const handleAuthChange = () => {
       syncToken(true);
     };
 
+    const handleTrackClickEvent = (e: any) => {
+      const notifId = e.detail?.notificationId;
+      if (notifId) {
+        trackNotificationClick(notifId);
+        markNotificationAsRead(`notif-fcm-${notifId}`, notifId);
+      }
+    };
+
     window.addEventListener("auth-change", handleAuthChange);
     window.addEventListener("storage", handleAuthChange);
     window.addEventListener("focus", handleAuthChange);
+    window.addEventListener("mmc-track-notification-click", handleTrackClickEvent);
 
-    // 3. Listen for Service Worker background push broadcast messages
+    // 3. Listen for Service Worker background push broadcast & notification click messages
     const handleSwMessage = (event: MessageEvent) => {
-      if (event.data?.type === "FCM_BACKGROUND_PUSH" && event.data?.payload) {
+      if (event.data?.type === "FCM_NOTIFICATION_CLICKED") {
+        const { notificationId, url } = event.data;
+        if (notificationId) {
+          trackNotificationClick(notificationId);
+          markNotificationAsRead(`notif-fcm-${notificationId}`, notificationId);
+        }
+        if (url && typeof window !== "undefined") {
+          window.location.href = url;
+        }
+      } else if (event.data?.type === "FCM_BACKGROUND_PUSH" && event.data?.payload) {
         saveIncomingFCMNotification(event.data.payload);
         window.dispatchEvent(new CustomEvent("mmc-notifications-updated"));
         window.dispatchEvent(new CustomEvent("mmc-bookings-updated"));
@@ -76,32 +115,55 @@ export default function FirebaseNotificationListener() {
         payload?.data?.message ||
         "";
 
-      // Detect smart redirection target for quotations, estimates, questions, or bookings
-      let targetUrl =
-        payload?.data?.targetUrl ||
-        payload?.data?.url ||
-        payload?.data?.click_action ||
-        payload?.data?.link ||
-        "";
+      // Detect smart redirection target using valid URL fields or payload context
+      const normalizeTargetUrl = (u: any): string => {
+        if (typeof u !== "string") return "";
+        const t = u.trim();
+        if (!t || t === "FLUTTER_NOTIFICATION_CLICK") return "";
+        if (t.startsWith("/")) return t;
+        if (t.startsWith("http://") || t.startsWith("https://")) {
+          try {
+            const parsed = new URL(t);
+            if (
+              parsed.hostname === "mmcclub.co.uk" ||
+              parsed.hostname === "www.mmcclub.co.uk"
+            ) {
+              return `${parsed.pathname}${parsed.search}${parsed.hash}` || "/";
+            }
+          } catch {}
+          return t;
+        }
+        return "";
+      };
+
+      const rawCandidates = [
+        payload?.data?.targetUrl,
+        payload?.data?.url,
+        payload?.data?.estimate_url,
+        payload?.data?.link,
+        payload?.data?.click_action,
+      ];
+      let targetUrl = rawCandidates.map(normalizeTargetUrl).find(Boolean) || "";
 
       if (!targetUrl) {
-        const lowerText = `${title} ${body} ${payload?.data?.type || ""}`.toLowerCase();
-        if (lowerText.includes("estimate") || lowerText.includes("quotation")) {
-          const estId = payload?.data?.estimate_id || payload?.data?.id;
-          targetUrl = estId
-            ? `/account?tab=estimates&estimateId=${encodeURIComponent(String(estId))}`
-            : "/account?tab=estimates";
-        } else if (
-          lowerText.includes("quote") ||
-          lowerText.includes("bid") ||
-          lowerText.includes("question") ||
-          lowerText.includes("inquiry") ||
-          lowerText.includes("enquiry")
-        ) {
-          targetUrl = "/account?tab=quotes";
-        } else {
-          targetUrl = "/account?tab=bookings";
+        const token =
+          payload?.data?.link_token ||
+          payload?.data?.estimate_token ||
+          payload?.data?.token ||
+          "";
+        if (token) {
+          targetUrl = `/estimate/${encodeURIComponent(String(token))}`;
         }
+      }
+
+      if (!targetUrl) {
+        const resolved = resolveNotificationActionType({
+          title,
+          description: body,
+          ...(payload || {}),
+          ...(payload?.data || {}),
+        });
+        targetUrl = resolved.targetUrl || "/";
       }
 
       // Extract image URL from notification or data payload
@@ -143,27 +205,46 @@ export default function FirebaseNotificationListener() {
         }
       }
 
+      const notifId =
+        payload?.data?.notification_id ||
+        payload?.data?.notificationId ||
+        payload?.data?.id ||
+        payload?.data?.estimate_id ||
+        payload?.data?.booking_id ||
+        "";
+
       // Save notification to local in-app store so it immediately shows in the notification bell and list
       saveIncomingFCMNotification({
         ...payload,
         data: {
           ...(payload?.data || {}),
+          notification_id: notifId,
           targetUrl,
         },
       });
 
-      // Show in-app toast notification
-      showToast(body ? `${title}: ${body}` : title, "info", resolvedImageUrl);
+      // Show in-app toast notification with click handler
+      showToast(
+        body ? `${title}: ${body}` : title,
+        "info",
+        resolvedImageUrl,
+        () => {
+          if (notifId) {
+            trackNotificationClick(notifId);
+            markNotificationAsRead(`notif-fcm-${notifId}`, notifId);
+          }
+          if (targetUrl && typeof window !== "undefined") {
+            window.location.href = targetUrl;
+          }
+        }
+      );
 
-      // Only trigger native OS popup notification if the tab is not currently focused/visible,
-      // and strictly enforce deduplication so it can never fire more than once!
+      // Always trigger native OS popup notification as well if permission is granted
       const notifDedupKey = `fcm_${payload?.data?.id || payload?.data?.notification_id || `${title}:${body}`}`
         .toLowerCase()
         .replace(/\s+/g, "_");
 
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-        triggerDevicePushNotification(title, body, targetUrl, notifDedupKey, false, resolvedImageUrl);
-      }
+      triggerDevicePushNotification(title, body, targetUrl, notifDedupKey, true, resolvedImageUrl, notifId);
 
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("mmc-notifications-updated"));
@@ -179,6 +260,7 @@ export default function FirebaseNotificationListener() {
       window.removeEventListener("auth-change", handleAuthChange);
       window.removeEventListener("storage", handleAuthChange);
       window.removeEventListener("focus", handleAuthChange);
+      window.removeEventListener("mmc-track-notification-click", handleTrackClickEvent);
       if (typeof window !== "undefined" && "serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener("message", handleSwMessage);
       }

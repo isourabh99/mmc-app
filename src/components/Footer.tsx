@@ -219,7 +219,7 @@ export default function Footer() {
       <div className="max-w-7xl 2xl:max-w-[1440px] 3xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-[50px]">
         {/* Main Grid Layout Fixed: Using 6 columns on lg screens so Brand takes 2 cols and the 4 link columns take 1 col each */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-10 lg:gap-8 mb-14">
-          
+
           {/* Brand Column (Spans 2 columns on large screens) */}
           <div className="sm:col-span-2 lg:col-span-2 flex flex-col justify-between">
             <div>
@@ -280,11 +280,10 @@ export default function Footer() {
 
                   {newsletterStatus && (
                     <div
-                      className={`flex items-start gap-2 text-xs px-3 py-2 rounded-xl border animate-fade-in ${
-                        newsletterStatus.type === "success"
-                          ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                          : "bg-red-500/15 border-red-500/30 text-red-300"
-                      }`}
+                      className={`flex items-start gap-2 text-xs px-3 py-2 rounded-xl border animate-fade-in ${newsletterStatus.type === "success"
+                        ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+                        : "bg-red-500/15 border-red-500/30 text-red-300"
+                        }`}
                     >
                       {newsletterStatus.type === "success" ? (
                         <CheckCircle2 size={14} className="shrink-0 mt-0.5 text-emerald-400" />
@@ -419,7 +418,7 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/40">
-          <p>© 2026 Motor Market Club Ltd. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Motor Market Connect Ltd. All rights reserved.</p>
           <div className="flex items-center gap-1.5">
             <span>Designed & Developed by</span>
             <a

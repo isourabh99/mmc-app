@@ -2160,17 +2160,19 @@ export async function fetchAllCustomerBookings(
     }
   }
 
-  // Also try car bookings (chauffeur)
+  // Also try car bookings (chauffeur) if supported
   try {
-    const resCar = await apiClient.get("/customer/booking", {
-      params: { ...baseParams, booking_type: "car" },
-    });
-    const carItems = extractBookingsFromContent(resCar.data?.content);
-    console.log(`[Bookings] car bookings: found ${carItems.length} items`);
-    carItems.forEach((item) => addToMap(enrichBookingItemWithAddress(item), "chauffeur"));
-  } catch (err: any) {
-    console.warn("[Bookings] car fetch failed:", err?.response?.status || err?.message);
-  }
+    const resCar = await apiClient
+      .get("/customer/booking", {
+        params: { limit: baseParams.limit || 50, offset: baseParams.offset || 1, booking_type: "car" },
+      })
+      .catch(() => null);
+    if (resCar?.data?.content) {
+      const carItems = extractBookingsFromContent(resCar.data.content);
+      console.log(`[Bookings] car bookings: found ${carItems.length} items`);
+      carItems.forEach((item) => addToMap(enrichBookingItemWithAddress(item), "chauffeur"));
+    }
+  } catch {}
 
   // Query single booking details (/customer/booking/{id}) for any items missing service address
   const itemsNeedingDetails = Array.from(unifiedMap.values()).filter(

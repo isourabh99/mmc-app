@@ -311,8 +311,8 @@ export default function ProviderProfilePageView({
                         ))
                     ) : (
                         <div className="bg-[#141518] border border-zinc-800 rounded-3xl p-8 text-center text-zinc-400 space-y-2">
-                            <Wrench className="w-8 h-8 text-[#E8AF66] mx-auto mb-2" />
-                            <p className="text-xs sm:text-sm">Standard alloy wheel services are active and covered by this provider.</p>
+                            <Wrench className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
+                            <p className="text-xs sm:text-sm font-medium text-zinc-400">No services available</p>
                         </div>
                     )}
                 </div>

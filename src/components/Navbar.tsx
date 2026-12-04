@@ -141,16 +141,7 @@ export default function Navbar() {
   }, []);
 
   // Lock body scroll when mobile menu is open
-  useEffect(() => {
-    if (menuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [menuOpen]);
+  // Body overflow left intact so mobile drawer touch/wheel scrolling is never blocked
 
   return (
     <>
@@ -506,20 +497,20 @@ export default function Navbar() {
 
       {/* Sliding panel */}
       <div
-        className={`lg:hidden fixed top-0 right-0 bottom-0 z-[10000] w-full sm:w-[360px] h-screen flex flex-col border-l border-[#FAD293]/10 transition-transform duration-300 ease-in-out ${menuOpen ? "translate-x-0" : "translate-x-full"
+        className={`lg:hidden fixed top-0 right-0 z-[10000] w-full sm:w-[360px] h-[100dvh] max-h-[100dvh] overflow-y-auto overscroll-contain touch-pan-y custom-scrollbar border-l border-[#FAD293]/10 transition-transform duration-300 ease-in-out ${menuOpen ? "translate-x-0" : "translate-x-full"
           }`}
-        style={{ backgroundColor: '#0c0a09' }}
+        style={{ backgroundColor: '#0c0a09', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
       >
         {/* Panel Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/8 shrink-0">
+        <div className="sticky top-0 z-10 bg-[#0c0a09] flex items-center justify-between px-5 py-3 border-b border-white/8">
           <Link href="/" onClick={() => setMenuOpen(false)}>
-            <Image src="/mmc-logo.jpg" alt="Motor Market Club" width={120} height={54} className="h-9 w-auto object-contain" />
+            <Image src="/mmc-logo.jpg" alt="Motor Market Club" width={120} height={54} className="h-8 w-auto object-contain" />
           </Link>
           <button
             type="button"
             onClick={() => setMenuOpen(false)}
             aria-label="Close menu"
-            className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition"
+            className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -527,10 +518,7 @@ export default function Navbar() {
           </button>
         </div>
 
-        <div
-          className="flex flex-col gap-4 px-6 py-6 flex-1 overflow-y-auto overscroll-contain min-h-0"
-          style={{ WebkitOverflowScrolling: 'touch' }}
-        >
+        <div className="flex flex-col gap-2 px-5 pt-3 pb-10">
 
           {/* =================================================
               EMERGENCY ASSISTANCE - MOBILE
@@ -545,7 +533,7 @@ export default function Navbar() {
               justify-center
               gap-2
               w-full
-              py-3
+              py-2.5
               rounded-xl
               bg-red-600
               text-white

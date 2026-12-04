@@ -245,7 +245,7 @@ export interface CarBookingResponse {
 // API CLIENT METHODS
 // ==========================================
 
-export const CAR_DEFAULT_ZONE_ID = "c5b64f38-90ac-49f3-858c-d8dae5c0a53f";
+export const CAR_DEFAULT_ZONE_ID = "b9122278-7c74-4f50-ae1b-b3a67d9f2ab2";
 
 export const getCarZoneId = (): string => {
   if (typeof window !== "undefined") {

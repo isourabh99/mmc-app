@@ -222,32 +222,29 @@ export default function ModificationProviderProfileView({
             {activeTab === "services" && (
                 <div className="bg-[#141518] border border-zinc-800 rounded-3xl p-6 sm:p-8 space-y-4 shadow-2xl">
                     <h3 className="text-base font-extrabold text-white mb-2">Available Modification Services</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {(provider.selected_services && provider.selected_services.length > 0
-                            ? provider.selected_services
-                            : [
-                                  { service_name: "Stage 1 ECU Remapping & Calibration" },
-                                  { service_name: "Performance Exhaust & Downpipes" },
-                                  { service_name: "Aero Kits, Front Splitters & Spoilers" },
-                                  { service_name: "Lowering Springs & Coilovers" },
-                                  { service_name: "Custom Vinyl Wrap & De-Chroming" },
-                                  { service_name: "Upgraded Intercoolers & Air Intakes" },
-                              ]
-                        ).map((s, i) => (
-                            <div
-                                key={i}
-                                className="flex items-center justify-between p-3.5 rounded-2xl bg-black/40 border border-zinc-800 text-xs"
-                            >
-                                <div className="flex items-center gap-2.5">
-                                    <Wrench className="w-3.5 h-3.5 text-[#E8AF66]" />
-                                    <span className="font-semibold text-white">{s.service_name}</span>
+                    {provider.selected_services && provider.selected_services.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {provider.selected_services.map((s, i) => (
+                                <div
+                                    key={i}
+                                    className="flex items-center justify-between p-3.5 rounded-2xl bg-black/40 border border-zinc-800 text-xs"
+                                >
+                                    <div className="flex items-center gap-2.5">
+                                        <Wrench className="w-3.5 h-3.5 text-[#E8AF66]" />
+                                        <span className="font-semibold text-white">{s.service_name}</span>
+                                    </div>
+                                    <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                                        Available
+                                    </span>
                                 </div>
-                                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                                    Available
-                                </span>
-                            </div>
-                        ))}
-                    </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="bg-[#191A1E] border border-zinc-800/80 rounded-2xl p-8 text-center text-zinc-400 space-y-2">
+                            <Wrench className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
+                            <p className="text-xs sm:text-sm font-medium text-zinc-400">No services available</p>
+                        </div>
+                    )}
                 </div>
             )}
 

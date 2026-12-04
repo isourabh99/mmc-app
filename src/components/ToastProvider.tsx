@@ -9,10 +9,16 @@ interface ToastMessage {
   message: string;
   type: ToastType;
   image?: string | null;
+  onClick?: () => void;
 }
 
 interface ToastContextType {
-  showToast: (message: string, type?: ToastType, image?: string | null) => void;
+  showToast: (
+    message: string,
+    type?: ToastType,
+    image?: string | null,
+    onClick?: () => void
+  ) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -21,11 +27,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const showToast = useCallback(
-    (message: string, type: ToastType = "info", image?: string | null) => {
+    (
+      message: string,
+      type: ToastType = "info",
+      image?: string | null,
+      onClick?: () => void
+    ) => {
       const id = Date.now();
 
       // Sirf ek toast rakho
-      setToasts([{ id, message, type, image }]);
+      setToasts([{ id, message, type, image, onClick }]);
 
       // 6 seconds baad toast remove
       setTimeout(() => {
@@ -44,7 +55,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto px-5 py-3.5 rounded-xl border flex items-center gap-3 min-w-[300px] shadow-[0_10px_40px_rgba(0,0,0,0.5)] transform transition-all animate-slide-up bg-black/90 backdrop-blur-md"
+            onClick={() => {
+              if (t.onClick) t.onClick();
+            }}
+            className={`pointer-events-auto px-5 py-3.5 rounded-xl border flex items-center gap-3 min-w-[300px] shadow-[0_10px_40px_rgba(0,0,0,0.5)] transform transition-all animate-slide-up bg-black/90 backdrop-blur-md ${
+              t.onClick ? "cursor-pointer hover:border-[#FAD293]/60 hover:bg-black/95 transition-all" : ""
+            }`}
             style={{
               borderColor:
                 t.type === "success"
@@ -55,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
           >
             {t.image ? (
-              <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 border border-[#FAD293]/35 bg-black/60 shadow-sm">
+              <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-[#FAD293]/40 bg-black/70 shadow-md">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={t.image}
@@ -69,10 +85,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               </div>
             ) : t.type === "success" ? (
               <div
-                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
                 style={{
-                  background: "linear-gradient(135deg, rgba(250,210,147,0.15), rgba(206,164,107,0.05))",
-                  border: "1px solid rgba(250,210,147,0.3)",
+                  background: "linear-gradient(135deg, rgba(250,210,147,0.2), rgba(206,164,107,0.05))",
+                  border: "1px solid rgba(250,210,147,0.4)",
                   color: "#FAD293",
                 }}
               >
@@ -81,20 +97,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 </svg>
               </div>
             ) : t.type === "error" ? (
-              <div className="w-8 h-8 rounded-full bg-red-500/10 border border-red-500/30 text-red-500 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 flex items-center justify-center shrink-0">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </div>
             ) : (
-              <div className="w-8 h-8 rounded-full bg-white/5 border border-white/10 text-white flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 text-[#FAD293] flex items-center justify-center shrink-0">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
             )}
             
-            <p className="text-sm text-white/90 font-medium">{t.message}</p>
+            <div className="flex-1 min-w-0 pr-1">
+              {t.message.includes(": ") ? (
+                <>
+                  <p className="text-xs font-bold text-white tracking-wide truncate">
+                    {t.message.split(": ")[0]}
+                  </p>
+                  <p className="text-[11px] text-white/70 line-clamp-2 mt-0.5">
+                    {t.message.split(": ").slice(1).join(": ")}
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-white/90 font-medium leading-relaxed">
+                  {t.message}
+                </p>
+              )}
+            </div>
           </div>
         ))}
       </div>

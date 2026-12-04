@@ -6,7 +6,7 @@ import {
   saveCustomerAddressToBackend,
 } from "@/lib/service/address.helper";
 
-export const DEFAULT_ZONE_ID = "a1614dbe-4732-11ee-9702-dee6e8d77be4";
+export const DEFAULT_ZONE_ID = "b9122278-7c74-4f50-ae1b-b3a67d9f2ab2";
 export const DEFAULT_MODIFICATION_CATEGORY_ID =
   "f14c244c-352b-4395-9bfd-384dfa1d8ea8";
 export const BOOKING_QUESTIONS_CATEGORY_ID =
@@ -173,56 +173,7 @@ export const getModificationCategories = async (): Promise<
   return response.data?.content?.data || [];
 };
 
-export const FALLBACK_MODIFICATION_SERVICES: ModificationServiceItem[] = [
-  {
-    id: "mod-ecu-01",
-    name: "ECU Remapping & Stage 1/2 Tuning",
-    short_description: "Custom dyno software tune to increase BHP, torque, and throttle response.",
-    min_bidding_price: 250,
-  },
-  {
-    id: "mod-exhaust-02",
-    name: "Custom Exhaust & Resonator Delete",
-    short_description: "Stainless steel cat-back systems, valved exhausts, and bespoke tips.",
-    min_bidding_price: 350,
-  },
-  {
-    id: "mod-suspension-03",
-    name: "Coilover Suspension & Lowering Springs",
-    short_description: "Stance adjustment, air ride installation, and performance track coilovers.",
-    min_bidding_price: 280,
-  },
-  {
-    id: "mod-aero-04",
-    name: "Carbon Fibre Body Kits & Splitters",
-    short_description: "Front lip splitters, side skirts, rear diffusers, and swan-neck wings.",
-    min_bidding_price: 195,
-  },
-  {
-    id: "mod-brake-05",
-    name: "Big Brake Kits & Caliper Painting",
-    short_description: "High-spec multi-piston calipers, grooved discs, and ceramic pads.",
-    min_bidding_price: 220,
-  },
-  {
-    id: "mod-lighting-06",
-    name: "Ambient Lighting & Starlight Headliner",
-    short_description: "Custom optic fiber starlight roof and dynamic interior ambient glow.",
-    min_bidding_price: 150,
-  },
-  {
-    id: "mod-intake-07",
-    name: "Cold Air Intake & Induction Systems",
-    short_description: "Carbon fiber open-air induction kit for enhanced turbo spool and airflow.",
-    min_bidding_price: 180,
-  },
-  {
-    id: "mod-audio-08",
-    name: "Custom Audio & Sound Deadening",
-    short_description: "Subwoofers, amplified DSP sound upgrades, and door vibration damping.",
-    min_bidding_price: 200,
-  },
-];
+export const FALLBACK_MODIFICATION_SERVICES: ModificationServiceItem[] = [];
 
 let cachedModificationCategoryId: string | null = null;
 
@@ -246,7 +197,7 @@ export const getModificationCategoryId = async (): Promise<string> => {
       };
     }>("/customer/category", {
       params: { limit: 50, offset: 1 },
-      headers: { zoneid: DEFAULT_ZONE_ID },
+      headers: { zoneid: getStoredZoneId() },
     });
 
     const categories = res.data?.content?.data || [];
@@ -310,10 +261,10 @@ export const getModificationServices = async (): Promise<
       }
     } catch { }
 
-    return FALLBACK_MODIFICATION_SERVICES;
+    return [];
   } catch (error) {
     console.error("Failed to fetch modification services from API:", error);
-    return FALLBACK_MODIFICATION_SERVICES;
+    return [];
   }
 };
 
@@ -448,10 +399,10 @@ export const searchModificationProviders = async (
       console.warn("provider/list timed out or failed:", e);
     }
 
-    return FALLBACK_MODIFICATION_PROVIDERS;
+    return [];
   } catch (err) {
-    console.error("searchModificationProviders error, using fallback:", err);
-    return FALLBACK_MODIFICATION_PROVIDERS;
+    console.error("searchModificationProviders error:", err);
+    return [];
   }
 };
 

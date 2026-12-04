@@ -77,19 +77,19 @@ function ChooseDetailersContent() {
   const { showToast } = useToast();
 
   // URL / Initial State Params
-  const paramServiceId =
-    searchParams.get("service_id") || DEFAULT_VALET_PACKAGES[0].id;
+  const paramServiceId = searchParams.get("service_id") || "";
   const paramServiceIds = searchParams.get("service_ids")
     ? searchParams.get("service_ids")!.split(",").filter(Boolean)
-    : [paramServiceId];
-  const paramServiceName =
-    searchParams.get("service_name") || DEFAULT_VALET_PACKAGES[0].name;
+    : paramServiceId
+      ? [paramServiceId]
+      : [];
+  const paramServiceName = searchParams.get("service_name") || "";
   const paramLocation = searchParams.get("location") || "";
   const paramReg = searchParams.get("reg") || "";
 
   // Data State
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(paramServiceIds);
-  const [washTypes, setWashTypes] = useState<WashTypeItem[]>(DEFAULT_VALET_PACKAGES);
+  const [washTypes, setWashTypes] = useState<WashTypeItem[]>([]);
   const [providers, setProviders] = useState<ValetProvider[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -236,106 +236,8 @@ function ChooseDetailersContent() {
         ]);
 
         if (isMounted) {
-          if (types && types.length > 0) setWashTypes(types);
-          if (providerList && providerList.length > 0) {
-            setProviders(providerList);
-          } else {
-            // High quality fallback matching screen 2
-            setProviders([
-              {
-                id: "cffcce91-5498-4b73-b571-8e6e69bbd89d",
-                user_id: "u-101",
-                company_name: "motor market connect club",
-                company_phone: "+44 20 7946 0912",
-                company_address: "Silbury House, Sydenham Hill, London",
-                company_email: "valet@motormarketconnect.com",
-                avg_rating: 4.9,
-                rating_count: 38,
-                order_count: 142,
-                service_capacity_per_day: 8,
-                is_active: 1,
-                distance: "4.2",
-                selected_services: [
-                  {
-                    service_id: "4ddde005-4ec2-442c-9e21-d05b4165d545",
-                    service_name: "Full Exterior Valet",
-                    min_price: 0,
-                    variations: [
-                      { variant_key: "basic", variant: "basic", price: 70, admin_price: 70, is_custom: 1 },
-                      { variant_key: "perium", variant: "perium", price: 0, admin_price: 0, is_custom: 1 },
-                    ],
-                    service_types: ["mobile", "workshop"],
-                  },
-                ],
-              } as ValetProvider,
-              {
-                id: "a3108c4e-1b84-48d6-95df-32ef2d75a89f",
-                user_id: "u-102",
-                company_name: "fantasticcarcrafts",
-                company_phone: "+44 77 1234 5678",
-                company_address: "Ss142rr 11 Beeleigh east, Essex",
-                company_email: "info@fantasticcarcrafts.co.uk",
-                avg_rating: 4.7,
-                rating_count: 24,
-                order_count: 89,
-                service_capacity_per_day: 6,
-                is_active: 1,
-                distance: "8.7",
-                selected_services: [
-                  {
-                    service_id: "4ddde005-4ec2-442c-9e21-d05b4165d545",
-                    service_name: "Full Exterior Valet",
-                    min_price: 0,
-                    variations: [
-                      { variant_key: "basic", variant: "basic", price: 65, admin_price: 65, is_custom: 1 },
-                      { variant_key: "perium", variant: "perium", price: 0, admin_price: 0, is_custom: 1 },
-                    ],
-                    service_types: ["mobile", "workshop"],
-                  },
-                ],
-              } as ValetProvider,
-              {
-                id: "b218d84a-71a2-4a92-93cb-33d99432d184",
-                user_id: "u-103",
-                company_name: "TATA ROHIT",
-                company_phone: "+44 77 0090 0123",
-                company_address: "Indore Road Specialist Hub",
-                company_email: "rohit@detailhub.com",
-                avg_rating: 5.0,
-                rating_count: 2,
-                order_count: 19,
-                service_capacity_per_day: 5,
-                is_active: 1,
-                distance: "12.0",
-                selected_services: [
-                  {
-                    service_id: "16c0655b-38ca-412f-94d1-1db5463cf70c",
-                    service_name: "Full Exterior Valet",
-                    min_price: 120,
-                    variations: [
-                      { variant_key: "basic", variant: "basic", price: 120, admin_price: 120, is_custom: 1 },
-                      { variant_key: "perium", variant: "perium", price: 130, admin_price: 130, is_custom: 1 },
-                    ],
-                    service_types: ["workshop"],
-                  },
-                ],
-              } as ValetProvider,
-              {
-                id: "d931a74e-53c8-472d-9831-27cb99842a15",
-                user_id: "u-104",
-                company_name: "Prestige Mobile Valeting",
-                company_phone: "+44 20 8999 1234",
-                company_address: "High Street, Kensington, London",
-                company_email: "bookings@prestigevaleting.com",
-                avg_rating: 4.8,
-                rating_count: 19,
-                order_count: 64,
-                service_capacity_per_day: 6,
-                is_active: 1,
-                distance: "15.4",
-              } as ValetProvider,
-            ]);
-          }
+          setWashTypes(Array.isArray(types) ? types : []);
+          setProviders(Array.isArray(providerList) ? providerList : []);
         }
       } catch (err) {
         console.warn("Failed to fetch valet providers:", err);
@@ -689,7 +591,7 @@ function ChooseDetailersContent() {
       const primaryServiceId =
         servicesWithVariations[0]?.serviceId ||
         selectedServiceIds[0] ||
-        DEFAULT_VALET_PACKAGES[0].id;
+        "";
       const primaryVariantKey =
         selectedServiceVariations[servicesWithVariations[0]?.serviceId] ||
         currentSelectedPackage.key;
