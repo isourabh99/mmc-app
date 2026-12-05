@@ -1,5 +1,7 @@
 "use client";
 
+import { ExistingVehicleSelector } from "@/components/common/ExistingVehicleSelector";
+
 import { useState, useRef, useEffect, useMemo, MouseEvent, TouchEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -466,23 +468,8 @@ export default function AlloyWheelPage() {
                 "success"
             );
 
-            // Refresh quotation posts list
-            await refreshQuotationRequests();
-
-            // Transition directly to Quotes & Live Offers page
-            if (newPostId) {
-                navigateToView("quotes");
-                handleCheckBids({
-                    id: newPostId,
-                    car_registration_number: formData.carReg || regNo.trim() || "BD51 SMR",
-                    car_model: formData.carModel || "Vehicle 2022",
-                    booking_schedule: scheduleStr,
-                    bids_count: 0,
-                    service_description: formData.damageDesc || formData.serviceDesc || "Alloy wheel repair",
-                } as CustomerQuotationPostItem);
-            } else {
-                navigateToView("quotes");
-            }
+            // Redirect directly to unified My Quotes screen
+            router.push("/account?tab=quotes");
         } catch (err: any) {
             console.error("Multi quote request failed:", err);
             showToast(
@@ -1852,14 +1839,26 @@ export default function AlloyWheelPage() {
                                         <div className="absolute inset-0 bg-gradient-to-t from-[#131417] via-transparent to-transparent pointer-events-none" />
                                     </div>
 
-                                    <h2 className="text-2xl font-extrabold text-white tracking-tight">
-                                        Get Alloy Provider
-                                    </h2>
-                                    <p className="text-xs text-zinc-400 mt-1 mb-6">
-                                        Fill in the details and get an instant quote
-                                    </p>
+                                    <div className="flex items-start justify-between gap-2 mb-6">
+                                        <div>
+                                            <h2 className="text-2xl font-extrabold text-white tracking-tight">
+                                                Get Alloy Provider
+                                            </h2>
+                                            <p className="text-xs text-zinc-400 mt-1">
+                                                Fill in the details and get an instant quote
+                                            </p>
+                                        </div>
+                                        <ExistingVehicleSelector
+                                            currentReg={regNo}
+                                            onSelectVehicle={(v) => {
+                                                setRegNo(v.reg);
+                                                setCarBrand(v.label);
+                                            }}
+                                        />
+                                    </div>
 
                                     <form onSubmit={handleHeroNext} className="space-y-4">
+
                                         {/* Row 1: Enter Postcode / Location (Google Places Autocomplete) */}
                                         <div className="relative">
                                             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">

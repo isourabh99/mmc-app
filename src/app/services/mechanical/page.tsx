@@ -1,5 +1,7 @@
 "use client";
 
+import { ExistingVehicleSelector } from "@/components/common/ExistingVehicleSelector";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -124,7 +126,7 @@ export default function MechanicalPage() {
     d.setDate(d.getDate() + 1);
     return d.toISOString().split("T")[0];
   });
-  const [bookingTime, setBookingTime] = useState("10:00:00");
+  const [bookingTime, setBookingTime] = useState("");
   const [slots, setSlots] = useState<any[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedSlotId, setSelectedSlotId] = useState("");
@@ -1772,9 +1774,18 @@ export default function MechanicalPage() {
 
             {/* 4. Vehicle Details (Reg No & Make/Model) */}
             <div className="space-y-4 pt-2 border-t border-zinc-800">
-              <label className="text-xs font-bold text-white uppercase tracking-wider block">
-                5. Vehicle Information
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-white uppercase tracking-wider block">
+                  5. Vehicle Information
+                </label>
+                <ExistingVehicleSelector
+                  currentReg={regNo}
+                  onSelectVehicle={(v) => {
+                    setRegNo(v.reg);
+                    setCarModel(v.label);
+                  }}
+                />
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="relative">

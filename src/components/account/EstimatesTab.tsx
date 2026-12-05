@@ -198,7 +198,9 @@ export const EstimatesTab: React.FC = () => {
       showToast(
         paymentMethod === "wallet_payment"
           ? `Estimate accepted & paid via Wallet! Booking confirmed.`
-          : res.message || "Estimate accepted successfully!",
+          : paymentMethod === "cash_after_service"
+            ? `Estimate accepted! Pay cash after service completion.`
+            : res.message || "Estimate accepted successfully!",
         "success"
       );
 
@@ -1078,12 +1080,12 @@ export const EstimatesTab: React.FC = () => {
             onPartialChange={setIsPartialPayment}
             onConfirm={handleConfirmAccept}
             loading={acceptSubmitting}
+            allowCash={true}
             serviceTitle={
               acceptingItem.readable_id
                 ? `Estimate EST-${acceptingItem.readable_id}`
                 : "Estimate Quotation"
             }
-            allowCash={false}
           />
         );
       })()}

@@ -13,11 +13,12 @@ import {
   RefreshCw,
   AlertCircle,
   PlusCircle,
+  Banknote,
 } from "lucide-react";
 import { getCustomerWalletInfo, buildAddFundPaymentUrl } from "@/lib/service/wallet.api";
 import { useToast } from "@/components/ToastProvider";
 
-export type PaymentMethodType = "stripe" | "wallet_payment";
+export type PaymentMethodType = "stripe" | "wallet_payment" | "cash_after_service";
 
 export interface PaymentSelectionModalProps {
   isOpen: boolean;
@@ -46,6 +47,7 @@ export const PaymentSelectionModal: React.FC<PaymentSelectionModalProps> = ({
   loading = false,
   serviceTitle = "Service",
   depositPercentage = 25,
+  allowCash = false,
 }) => {
   const { showToast } = useToast();
   const [mounted, setMounted] = useState(false);
@@ -418,6 +420,53 @@ export const PaymentSelectionModal: React.FC<PaymentSelectionModalProps> = ({
                 {selectedMethod === "stripe" && <Check className="w-3.5 h-3.5 stroke-[3]" />}
               </div>
             </div>
+
+            {/* Method 3: Pay Cash After Completion (Estimate flow when allowCash is true) */}
+            {allowCash && (
+              <div
+                onClick={() => onMethodChange("cash_after_service")}
+                className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 ${selectedMethod === "cash_after_service"
+                    ? "bg-[#1C1A16] border-[#D5A054] shadow-lg shadow-[#D5A054]/10 ring-1 ring-[#D5A054]/40"
+                    : "bg-[#18181B] border-zinc-800 hover:border-zinc-700"
+                  }`}
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md ${selectedMethod === "cash_after_service"
+                        ? "bg-gradient-to-tr from-[#F6D089] to-[#D5A054] text-zinc-950 font-bold"
+                        : "bg-zinc-900 border border-zinc-800 text-zinc-400"
+                      }`}
+                  >
+                    <Banknote className="w-5 h-5" />
+                  </div>
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-extrabold text-white">
+                        Pay Cash After Completion
+                      </span>
+                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        Pay Later
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-0.5 truncate">
+                      Pay £{validTotal.toFixed(2)} in cash once service is completed
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selectedMethod === "cash_after_service"
+                      ? "border-[#D5A054] bg-[#D5A054] text-zinc-950"
+                      : "border-zinc-700 bg-transparent"
+                    }`}
+                >
+                  {selectedMethod === "cash_after_service" && (
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -527,15 +576,21 @@ export const PaymentSelectionModal: React.FC<PaymentSelectionModalProps> = ({
             <span className="font-bold text-white">
               {selectedMethod === "wallet_payment"
                 ? "MMC Digital Wallet"
-                : "Stripe Online Card Payment"}
+                : selectedMethod === "cash_after_service"
+                  ? "Pay Cash After Completion"
+                  : "Stripe Online Card Payment"}
             </span>
           </div>
 
           <div className="flex items-center justify-between font-black text-sm pt-2 border-t border-zinc-800 text-white">
             <span className="text-[#E8AF66]">
-              Payable Today ({isPartial ? `${depositPercentage}% Deposit` : "Full 100%"}):
+              {selectedMethod === "cash_after_service"
+                ? "Payable Today (Cash on Completion):"
+                : `Payable Today (${isPartial ? `${depositPercentage}% Deposit` : "Full 100%"}):`}
             </span>
-            <span className="text-base text-[#E8AF66]">£{dueNow.toFixed(2)}</span>
+            <span className="text-base text-[#E8AF66]">
+              £{selectedMethod === "cash_after_service" ? "0.00" : dueNow.toFixed(2)}
+            </span>
           </div>
         </div>
 
@@ -553,7 +608,9 @@ export const PaymentSelectionModal: React.FC<PaymentSelectionModalProps> = ({
                 <span>
                   {selectedMethod === "wallet_payment"
                     ? "Deducting from Wallet & Confirming..."
-                    : "Redirecting to Payment Gateway..."}
+                    : selectedMethod === "cash_after_service"
+                      ? "Confirming Booking..."
+                      : "Redirecting to Payment Gateway..."}
                 </span>
               </>
             ) : hasInsufficientWalletBalance ? (
@@ -565,9 +622,11 @@ export const PaymentSelectionModal: React.FC<PaymentSelectionModalProps> = ({
                     ? isPartial
                       ? `Pay Deposit from Wallet (£${depositAmount.toFixed(2)})`
                       : `Pay Full Amount from Wallet (£${validTotal.toFixed(2)})`
-                    : isPartial
-                      ? `Pay Deposit with Stripe (£${depositAmount.toFixed(2)})`
-                      : `Pay Full Amount with Stripe (£${validTotal.toFixed(2)})`}
+                    : selectedMethod === "cash_after_service"
+                      ? `Confirm & Pay Cash After Completion (£${validTotal.toFixed(2)})`
+                      : isPartial
+                        ? `Pay Deposit with Stripe (£${depositAmount.toFixed(2)})`
+                        : `Pay Full Amount with Stripe (£${validTotal.toFixed(2)})`}
                 </span>
                 <ArrowRight className="w-5 h-5 text-zinc-950" />
               </>

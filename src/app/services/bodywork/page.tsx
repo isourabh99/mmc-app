@@ -1,5 +1,7 @@
 "use client";
 
+import { ExistingVehicleSelector } from "@/components/common/ExistingVehicleSelector";
+
 import { useState, useRef, useEffect, useMemo, MouseEvent, TouchEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -457,7 +459,7 @@ export default function BodyworkPage() {
         d.setDate(d.getDate() + 1);
         return d.toISOString().split("T")[0];
     });
-    const [bookingTime, setBookingTime] = useState("10:00:00");
+    const [bookingTime, setBookingTime] = useState("");
     const [selectedSlotId, setSelectedSlotId] = useState("");
     const [bookingSlots, setBookingSlots] = useState<BookingSlotItem[]>([]);
     const [loadingSlots, setLoadingSlots] = useState(false);
@@ -1302,8 +1304,7 @@ export default function BodyworkPage() {
                     : `Quotation request sent to ${idsToSend.length} bodyshops!`,
                 "success"
             );
-            await refreshQuotationRequests();
-            navigateToView("quotes");
+            router.push("/account?tab=quotes");
         } catch (err: any) {
             console.error("Quotation submission error:", err);
             const apiMsg = err?.response?.data?.message || err?.message || "Could not send quotation request. Please try again.";
@@ -1649,16 +1650,26 @@ export default function BodyworkPage() {
                                                 <div className="absolute inset-0 bg-gradient-to-t from-[#131417] via-transparent to-transparent pointer-events-none" />
                                             </div>
 
-                                            <div className="mb-3.5">
-                                                <h2 className="text-xl font-black text-white tracking-tight">
-                                                    Get Bodywork Provider
-                                                </h2>
-                                                <p className="text-[11px] text-zinc-400 mt-0.5 mb-0">
-                                                    Fill in the details and get an instant quote
-                                                </p>
+                                            <div className="mb-3.5 flex items-start justify-between gap-2">
+                                                <div>
+                                                    <h2 className="text-xl font-black text-white tracking-tight">
+                                                        Get Bodywork Provider
+                                                    </h2>
+                                                    <p className="text-[11px] text-zinc-400 mt-0.5 mb-0">
+                                                        Fill in the details and get an instant quote
+                                                    </p>
+                                                </div>
+                                                <ExistingVehicleSelector
+                                                    currentReg={regNo}
+                                                    onSelectVehicle={(v) => {
+                                                        setRegNo(v.reg);
+                                                        setCarModel(v.label);
+                                                    }}
+                                                />
                                             </div>
 
                                             <form onSubmit={handleStep1Next} className="space-y-4">
+
                                                 {/* Row 1: Enter Postcode / Location with Instant Type-Ahead Dropdown */}
                                                 <div className="relative z-40" ref={locationContainerRef}>
                                                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#FAD293]">

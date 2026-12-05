@@ -704,6 +704,32 @@ export const getMyQuotationRequests = async (
   }
 };
 
+export const deleteCustomerQuotationPost = async (postId: string): Promise<any> => {
+  const zoneId =
+    (typeof window !== "undefined" ? localStorage.getItem("zone_id") : null) ||
+    "a1614dbe-4732-11ee-9702-dee6e8d77be4";
+  const res = await apiClient.delete(`/customer/post/delete/${postId}`, {
+    headers: { zoneid: zoneId },
+  });
+  return res.data;
+};
+
+export const updateCustomerQuotationPost = async (
+  postId: string,
+  formData: FormData
+): Promise<any> => {
+  const zoneId =
+    (typeof window !== "undefined" ? localStorage.getItem("zone_id") : null) ||
+    "a1614dbe-4732-11ee-9702-dee6e8d77be4";
+  const res = await apiClient.post(`/customer/post/update/${postId}`, formData, {
+    headers: {
+      zoneid: zoneId,
+      "Content-Type": "multipart/form-data",
+    },
+  });
+  return res.data;
+};
+
 export interface PostBidItem {
   id: string;
   post_id: string;

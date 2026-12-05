@@ -1,38 +1,55 @@
 
 import apiClient from "@/lib/http/apiClient";
 
-export const getCustomerProfile = async () => {
-  try {
-    const response = await apiClient.get(
-      "/customer/info"
-    );
-    
-    if (response?.data?.content && typeof window !== "undefined") {
-      try {
-        localStorage.setItem(
-          "user",
-          JSON.stringify(response.data.content)
-        );
-      } catch {}
-    }
-    return response.data;
-  } catch (err) {
-    console.warn("getCustomerProfile: could not load profile, using fallback:", err);
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("user");
-      if (stored) {
+let inFlightProfilePromise: Promise<any> | null = null;
+let cachedProfileRes: any = null;
+let lastProfileFetchTime = 0;
+
+export const getCustomerProfile = async (forceRefresh = false) => {
+  const now = Date.now();
+  if (!forceRefresh && cachedProfileRes && now - lastProfileFetchTime < 15000) {
+    return cachedProfileRes;
+  }
+  if (inFlightProfilePromise) {
+    return inFlightProfilePromise;
+  }
+
+  inFlightProfilePromise = (async () => {
+    try {
+      const response = await apiClient.get("/customer/info");
+
+      if (response?.data?.content && typeof window !== "undefined") {
         try {
-          return { content: JSON.parse(stored) };
+          localStorage.setItem("user", JSON.stringify(response.data.content));
         } catch {}
       }
+      cachedProfileRes = response.data;
+      lastProfileFetchTime = Date.now();
+      return response.data;
+    } catch {
+      if (typeof window !== "undefined") {
+        const stored = localStorage.getItem("user");
+        if (stored) {
+          try {
+            return { content: JSON.parse(stored) };
+          } catch {}
+        }
+      }
+      return null;
+    } finally {
+      inFlightProfilePromise = null;
     }
-    return null;
-  }
+  })();
+
+  return inFlightProfilePromise;
 };
 
 export const updateCustomerProfile = async (
   data: FormData
 ) => {
+  if (!data.has("_method")) {
+    data.append("_method", "PUT");
+  }
   const response = await apiClient.post(
     "/customer/update/profile",
     data,

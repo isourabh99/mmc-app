@@ -30,7 +30,16 @@ export default function FirebaseNotificationListener() {
               localStorage.getItem("user_token")
             : null;
         if (authToken) {
-          await updateFCMTokenToBackend(token);
+          const lastSynced =
+            typeof window !== "undefined"
+              ? sessionStorage.getItem("mmc_synced_fcm_token")
+              : null;
+          if (force || lastSynced !== token) {
+            await updateFCMTokenToBackend(token);
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem("mmc_synced_fcm_token", token);
+            }
+          }
         }
       }
     } catch (e) {
@@ -73,7 +82,6 @@ export default function FirebaseNotificationListener() {
 
     window.addEventListener("auth-change", handleAuthChange);
     window.addEventListener("storage", handleAuthChange);
-    window.addEventListener("focus", handleAuthChange);
     window.addEventListener("mmc-track-notification-click", handleTrackClickEvent);
 
     // 3. Listen for Service Worker background push broadcast & notification click messages
@@ -259,7 +267,6 @@ export default function FirebaseNotificationListener() {
     return () => {
       window.removeEventListener("auth-change", handleAuthChange);
       window.removeEventListener("storage", handleAuthChange);
-      window.removeEventListener("focus", handleAuthChange);
       window.removeEventListener("mmc-track-notification-click", handleTrackClickEvent);
       if (typeof window !== "undefined" && "serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener("message", handleSwMessage);

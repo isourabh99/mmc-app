@@ -1,239 +1,276 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import Image from "next/image";
-import Link from "next/link";
+import React, { useState, useEffect, useCallback } from "react";
+import { Car, Plus, Pencil, Trash2, X, Loader2, Upload } from "lucide-react";
+import { getCustomerProfile } from "@/app/services/api/profile.api";
 import {
-  Car,
-  Plus,
-  Trash2,
-  Edit2,
-  Calendar,
-  Image as ImageIcon,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  X,
-  Upload,
-  ChevronRight,
-  ShieldCheck,
-  Wrench,
-  Sparkles,
-} from "lucide-react";
-import {
-  fetchCustomerCars,
   createCustomerCar,
   updateCustomerCar,
   deleteCustomerCar,
-  CustomerCarItem,
 } from "@/lib/service/customer-vehicle-document.api";
 import { useToast } from "@/components/ToastProvider";
 
-interface VehiclesTabProps {
-  onVehicleSelected?: (car: CustomerCarItem) => void;
+export interface UserVehicle {
+  id: string;
+  car_brand: string;
+  car_model: string;
+  manufacture_year?: string;
+  registration_number: string;
+  car_image?: string | null;
+  tag?: string;
 }
 
-export const VehiclesTab: React.FC<VehiclesTabProps> = ({ onVehicleSelected }) => {
+const STORAGE_KEY = "mmc_user_vehicles";
+
+export const VehiclesTab: React.FC = () => {
   const { showToast } = useToast();
-
-  const [cars, setCars] = useState<CustomerCarItem[]>([]);
+  const [vehicles, setVehicles] = useState<UserVehicle[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeCarIndex, setActiveCarIndex] = useState(0);
+  const [showModal, setShowModal] = useState(false);
+  const [editingVehicle, setEditingVehicle] = useState<UserVehicle | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [carImageFile, setCarImageFile] = useState<File | null>(null);
+  const [carImagePreview, setCarImagePreview] = useState<string | null>(null);
 
-  // Modal State for Add / Edit
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingCar, setEditingCar] = useState<CustomerCarItem | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    car_brand: "",
+    car_model: "",
+    manufacture_year: "",
+    registration_number: "",
+  });
 
-  // Form State
-  const [carBrand, setCarBrand] = useState("");
-  const [carModel, setCarModel] = useState("");
-  const [manufactureYear, setManufactureYear] = useState("");
-  const [registrationNumber, setRegistrationNumber] = useState("");
-  const [selectedImages, setSelectedImages] = useState<File[]>([]);
-  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const persistVehicles = (list: UserVehicle[]) => {
+    setVehicles(list);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      } catch {}
+    }
+  };
 
-  // Delete confirmation
-  const [deletingCarId, setDeletingCarId] = useState<string | number | null>(null);
+  const loadVehicles = useCallback(async (forceRefresh = false) => {
+    let cached: UserVehicle[] = [];
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) cached = parsed;
+        }
+      } catch {}
+    }
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+    if (cached.length > 0) {
+      setVehicles(cached);
+      setLoading(false);
+    }
 
-  // Load cars from API
-  const loadCars = async () => {
+    const mapCars = (rawList: any[]): UserVehicle[] => {
+      const mapped: UserVehicle[] = [];
+      const seenIds = new Set<string>();
+      rawList.forEach((v: any, idx: number) => {
+        const reg = String(v?.registration_number || v?.reg_no || v?.reg || "").trim().toUpperCase();
+        const idStr = String(v?.id || `car-${idx}`);
+        if (!reg || seenIds.has(idStr)) return;
+        seenIds.add(idStr);
+        const img =
+          v?.car_image_full_path ||
+          (Array.isArray(v?.car_images_full_path) && v.car_images_full_path[0]) ||
+          v?.image_full_path ||
+          null;
+        mapped.push({
+          id: idStr,
+          car_brand: v?.brand || v?.car_brand || "",
+          car_model: v?.model || v?.car_model || "",
+          manufacture_year: v?.manufacture_year || v?.year ? String(v.manufacture_year || v.year) : "",
+          registration_number: reg,
+          car_image: img,
+          tag: "My daily driver",
+        });
+      });
+      return mapped;
+    };
+
     try {
-      setLoading(true);
-      const list = await fetchCustomerCars();
-      setCars(list);
-    } catch (err: any) {
-      console.error("Could not load vehicles:", err);
-      // Fallback check in local storage if offline
-      const storedCar = localStorage.getItem("user_vehicle");
-      if (storedCar) {
-        try {
-          const parsed = JSON.parse(storedCar);
-          setCars(Array.isArray(parsed) ? parsed : [parsed]);
-        } catch {}
+      const res = await getCustomerProfile(forceRefresh);
+      const data = res?.content || res?.data || res;
+      if (data) {
+        const raw: any[] = [];
+        if (Array.isArray(data.cars)) raw.push(...data.cars);
+        if (data.car && typeof data.car === "object") raw.push(data.car);
+        if (data.registration_number) raw.push(data);
+        if (Array.isArray(data.vehicles)) raw.push(...data.vehicles);
+
+        const fromProfile = mapCars(raw);
+        persistVehicles(fromProfile);
       }
+    } catch {
+      // Keep cached vehicles on network/API failure
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadCars();
   }, []);
 
-  // Open Add Modal
-  const handleOpenAddModal = () => {
-    setEditingCar(null);
-    setCarBrand("");
-    setCarModel("");
-    setManufactureYear(String(new Date().getFullYear()));
-    setRegistrationNumber("");
-    setSelectedImages([]);
-    setImagePreviews([]);
-    setIsModalOpen(true);
+  useEffect(() => {
+    loadVehicles();
+  }, [loadVehicles]);
+
+  const openAddModal = () => {
+    setEditingVehicle(null);
+    setForm({ car_brand: "", car_model: "", manufacture_year: "", registration_number: "" });
+    setCarImageFile(null);
+    setCarImagePreview(null);
+    setShowModal(true);
   };
 
-  // Open Edit Modal
-  const handleOpenEditModal = (car: CustomerCarItem) => {
-    setEditingCar(car);
-    setCarBrand(car.car_brand || car.brand || "");
-    setCarModel(car.car_model || car.model || "");
-    setManufactureYear(String(car.manufacture_year || car.year || ""));
-    setRegistrationNumber(car.registration_number || car.reg_no || "");
-    setSelectedImages([]);
-    setImagePreviews([]);
-    setIsModalOpen(true);
-  };
-
-  // Handle Image Selection
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
-    const files = Array.from(e.target.files);
-    setSelectedImages((prev) => [...prev, ...files]);
-
-    const newPreviews = files.map((file) => URL.createObjectURL(file));
-    setImagePreviews((prev) => [...prev, ...newPreviews]);
-  };
-
-  const handleRemoveImage = (index: number) => {
-    setSelectedImages((prev) => prev.filter((_, i) => i !== index));
-    setImagePreviews((prev) => {
-      URL.revokeObjectURL(prev[index]);
-      return prev.filter((_, i) => i !== index);
+  const openEditModal = (v: UserVehicle) => {
+    setEditingVehicle(v);
+    setForm({
+      car_brand: v.car_brand,
+      car_model: v.car_model,
+      manufacture_year: v.manufacture_year || "",
+      registration_number: v.registration_number,
     });
+    setCarImageFile(null);
+    setCarImagePreview(v.car_image || null);
+    setShowModal(true);
   };
 
-  // Submit Add or Edit
-  const handleSubmitCar = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!carBrand.trim() || !carModel.trim() || !registrationNumber.trim()) {
-      showToast("Please enter Brand, Model, and Registration Number", "error");
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/gif"];
+    const setFromFile = (targetFile: File) => {
+      setCarImageFile(targetFile);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === "string") {
+          setCarImagePreview(reader.result);
+        }
+      };
+      reader.readAsDataURL(targetFile);
+    };
+
+    if (
+      allowedTypes.includes(file.type.toLowerCase()) &&
+      /\.(jpe?g|png|gif)$/i.test(file.name)
+    ) {
+      setFromFile(file);
       return;
     }
 
-    try {
-      setSubmitting(true);
-      if (editingCar) {
-        await updateCustomerCar(editingCar.id, {
-          car_brand: carBrand,
-          car_model: carModel,
-          manufacture_year: manufactureYear,
-          registration_number: registrationNumber,
-          car_images: selectedImages,
-        });
-        showToast("Vehicle updated successfully!", "success");
+    // Convert unsupported formats (e.g. WebP/AVIF) to PNG so backend accepts it
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objUrl);
+            if (blob) {
+              const baseName = file.name.replace(/\.[^.]+$/, "") || "vehicle";
+              setFromFile(new File([blob], `${baseName}.png`, { type: "image/png" }));
+            } else {
+              showToast("Only JPEG, JPG, PNG, and GIF formats are allowed.", "error");
+            }
+          },
+          "image/png",
+          0.92
+        );
       } else {
-        await createCustomerCar({
-          car_brand: carBrand,
-          car_model: carModel,
-          manufacture_year: manufactureYear,
-          registration_number: registrationNumber,
-          car_images: selectedImages,
-        });
-        showToast("New vehicle registered successfully!", "success");
+        URL.revokeObjectURL(objUrl);
+        showToast("Only JPEG, JPG, PNG, and GIF formats are allowed.", "error");
       }
-      setIsModalOpen(false);
-      loadCars();
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || "Failed to save vehicle";
-      showToast(msg, "error");
-    } finally {
-      setSubmitting(false);
-    }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      showToast("Only JPEG, JPG, PNG, and GIF formats are allowed.", "error");
+    };
+    img.src = objUrl;
   };
 
-  // Delete Car Handler
-  const handleDeleteCar = async (carId: string | number) => {
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.registration_number.trim() || !form.car_brand.trim()) {
+      showToast("Please enter car brand and registration number.", "error");
+      return;
+    }
+
+    setSaving(true);
     try {
-      setDeletingCarId(carId);
-      await deleteCustomerCar(carId);
-      showToast("Vehicle removed successfully", "success");
-      setCars((prev) => prev.filter((c) => c.id !== carId));
-      if (activeCarIndex >= cars.length - 1) {
-        setActiveCarIndex(Math.max(0, cars.length - 2));
+      const reg = form.registration_number.trim().toUpperCase();
+
+      const payload = {
+        car_brand: form.car_brand.trim(),
+        car_model: form.car_model.trim() || form.car_brand.trim(),
+        manufacture_year: form.manufacture_year.trim() || String(new Date().getFullYear()),
+        registration_number: reg,
+        car_images: carImageFile ? [carImageFile] : undefined,
+      };
+
+      if (editingVehicle) {
+        await updateCustomerCar(editingVehicle.id, payload);
+      } else {
+        await createCustomerCar(payload);
       }
+
+      await loadVehicles(true);
+
+      showToast(
+        editingVehicle ? "Vehicle updated successfully!" : "Vehicle added successfully!",
+        "success"
+      );
+      setShowModal(false);
     } catch (err: any) {
-      showToast(err.response?.data?.message || "Failed to delete vehicle", "error");
+      const errMsg =
+        err?.response?.data?.errors?.[0]?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to save vehicle.";
+      showToast(errMsg, "error");
     } finally {
-      setDeletingCarId(null);
+      setSaving(false);
     }
   };
 
-  // Helper to extract image URL for vehicle
-  const getCarImageUrl = (car: CustomerCarItem): string => {
-    if (car.car_images_full_path) {
-      if (Array.isArray(car.car_images_full_path) && car.car_images_full_path.length > 0) {
-        return car.car_images_full_path[0];
-      }
-      if (typeof car.car_images_full_path === "string" && car.car_images_full_path.startsWith("http")) {
-        return car.car_images_full_path;
-      }
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteCustomerCar(id);
+      const nextList = vehicles.filter((v) => v.id !== id);
+      persistVehicles(nextList);
+      showToast("Vehicle deleted successfully!", "success");
+    } catch (err: any) {
+      const errMsg =
+        err?.response?.data?.errors?.[0]?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to delete vehicle.";
+      showToast(errMsg, "error");
     }
-    if (car.image_full_path && car.image_full_path.startsWith("http")) {
-      return car.image_full_path;
-    }
-    if (car.car_images) {
-      if (Array.isArray(car.car_images) && car.car_images.length > 0) {
-        const first = car.car_images[0];
-        return typeof first === "string" && first.startsWith("http")
-          ? first
-          : `https://mmcclub.co.uk/backend/storage/app/public/car/${first}`;
-      }
-      if (typeof car.car_images === "string") {
-        return car.car_images.startsWith("http")
-          ? car.car_images
-          : `https://mmcclub.co.uk/backend/storage/app/public/car/${car.car_images}`;
-      }
-    }
-    return "/images/alloy-wheel/hero_alloy_car.jpg";
-  };
-
-  const getCarImagesCount = (car: CustomerCarItem): number => {
-    if (Array.isArray(car.car_images_full_path)) return car.car_images_full_path.length;
-    if (Array.isArray(car.car_images)) return car.car_images.length;
-    return car.image || car.image_full_path ? 1 : 0;
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Top Header Card */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#14100c] border border-[#33271d] rounded-3xl p-6 shadow-xl">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-[#E8AF66]/15 border border-[#E8AF66]/30 flex items-center justify-center text-[#E8AF66] shrink-0 shadow-[0_0_20px_rgba(232,175,102,0.15)]">
-            <Car className="w-6 h-6" />
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="rounded-2xl border border-[#33271d] bg-[#14100c] px-5 py-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#FAD293]/10 border border-[#FAD293]/25 flex items-center justify-center text-[#FAD293] shrink-0">
+            <Car size={18} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-wide">
-                Your Vehicles
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E8AF66]/20 text-[#E8AF66] border border-[#E8AF66]/30">
-                {cars.length} {cars.length === 1 ? "Vehicle" : "Vehicles"}
+              <h3 className="text-sm sm:text-base font-bold text-white">Your Vehicles</h3>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FAD293]/15 text-[#FAD293] border border-[#FAD293]/30">
+                {vehicles.length} Vehicle{vehicles.length !== 1 ? "s" : ""}
               </span>
             </div>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-[11px] text-white/45 mt-0.5">
               Manage your registered cars, photos, and maintenance records
             </p>
           </div>
@@ -241,315 +278,231 @@ export const VehiclesTab: React.FC<VehiclesTabProps> = ({ onVehicleSelected }) =
 
         <button
           type="button"
-          onClick={handleOpenAddModal}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-black bg-gradient-to-r from-[#FFF0D4] via-[#FAD293] to-[#CEA46B] shadow-lg shadow-[#FAD293]/15 hover:shadow-[#FAD293]/35 hover:scale-102 active:scale-98 transition cursor-pointer shrink-0"
+          onClick={openAddModal}
+          className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#FAD293] to-[#CEA46B] text-black font-bold text-xs flex items-center gap-1.5 hover:brightness-110 transition cursor-pointer shrink-0"
         >
-          <Plus className="w-4 h-4 stroke-[3]" />
+          <Plus size={14} />
           <span>Add Vehicle</span>
         </button>
       </div>
 
-      {/* Main Content Area */}
+      {/* Content */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center gap-3 bg-[#14100c] border border-[#33271d] rounded-3xl">
-          <Loader2 className="w-8 h-8 text-[#E8AF66] animate-spin" />
-          <p className="text-xs text-zinc-400">Loading your garage...</p>
+        <div className="rounded-2xl border border-[#33271d] bg-[#14100c] p-12 text-center">
+          <Loader2 className="w-7 h-7 animate-spin text-[#FAD293] mx-auto mb-2" />
+          <p className="text-xs text-white/50">Loading your vehicles...</p>
         </div>
-      ) : cars.length === 0 ? (
-        /* Empty State */
-        <div className="flex flex-col items-center justify-center text-center p-8 sm:p-12 bg-[#14100c] border border-[#33271d] rounded-3xl space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-center text-zinc-500 shadow-inner">
-            <Car className="w-8 h-8 stroke-[1.5]" />
+      ) : vehicles.length === 0 ? (
+        <div className="rounded-2xl border border-[#33271d] bg-[#14100c] p-12 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white/50 mx-auto">
+            <Car size={22} />
           </div>
-          <div className="max-w-md space-y-1">
-            <h3 className="text-lg font-bold text-white">No vehicles added yet</h3>
-            <p className="text-xs sm:text-sm text-zinc-400">
+          <div>
+            <h4 className="text-sm font-bold text-white">No vehicles added yet</h4>
+            <p className="text-xs text-white/45 mt-1 max-w-sm mx-auto">
               Add your car to receive instant maintenance quotes, MOT due reminders, and fast booking without re-entering vehicle details.
             </p>
           </div>
           <button
             type="button"
-            onClick={handleOpenAddModal}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-xs sm:text-sm text-black bg-[#FAD293] hover:bg-[#ffe0a8] shadow-lg transition cursor-pointer"
+            onClick={openAddModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#FAD293] to-[#CEA46B] text-black font-bold text-xs hover:brightness-110 transition cursor-pointer"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
+            <Plus size={14} />
             <span>Add Your First Vehicle</span>
           </button>
         </div>
       ) : (
-        /* Vehicles Grid / Carousel Display */
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {cars.map((car, idx) => {
-            const isDeleting = deletingCarId === car.id;
-            const imgCount = getCarImagesCount(car);
-            const brand = car.car_brand || car.brand || "Vehicle";
-            const model = car.car_model || car.model || "";
-            const year = car.manufacture_year || car.year || "";
-            const reg = (car.registration_number || car.reg_no || "ABC-1234").toUpperCase();
-
-            return (
-              <div
-                key={car.id || idx}
-                className="group relative flex flex-col bg-[#16120e] border border-[#33271d] hover:border-[#E8AF66]/50 rounded-3xl overflow-hidden shadow-xl transition-all duration-300 hover:shadow-2xl hover:shadow-black/60"
-              >
-                {/* Vehicle Banner Image */}
-                <div className="relative w-full aspect-[16/10] bg-zinc-950 overflow-hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {vehicles.map((v) => (
+            <div
+              key={v.id}
+              className="rounded-2xl border border-[#33271d] bg-[#14100c] overflow-hidden shadow-lg flex flex-col justify-between"
+            >
+              <div className="relative h-36 bg-[#0c0a08] overflow-hidden border-b border-white/5">
+                {v.car_image ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
                   <img
-                    src={getCarImageUrl(car)}
-                    alt={`${brand} ${model}`}
+                    src={v.car_image}
+                    alt={`${v.car_brand} ${v.car_model}`}
+                    className="w-full h-full object-cover"
                     onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src =
-                        "/images/alloy-wheel/hero_alloy_car.jpg";
+                      e.currentTarget.style.display = "none";
                     }}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#16120e] via-black/30 to-transparent pointer-events-none" />
-
-                  {/* Daily Drive Badge */}
-                  <div className="absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-emerald-400 shadow-md">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>My daily drive</span>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1b1510] to-[#0c0a08] text-[#FAD293]/30">
+                    <Car size={36} />
                   </div>
+                )}
+                <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 backdrop-blur-sm text-emerald-400 border border-emerald-500/25">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  {v.tag || "My daily driver"}
+                </span>
+              </div>
 
-                  {/* Photo count badge */}
-                  {imgCount > 0 && (
-                    <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/10 text-[10px] font-semibold text-zinc-300 shadow-md">
-                      <ImageIcon className="w-3 h-3 text-[#E8AF66]" />
-                      <span>{imgCount} photo{imgCount > 1 ? "s" : ""}</span>
-                    </div>
-                  )}
-
-                  {/* UK Reg Plate floating on image */}
-                  <div className="absolute bottom-3 left-3">
-                    <div className="inline-flex items-center bg-[#fbc02d] text-black font-black text-xs sm:text-sm px-3 py-1 rounded-md border-2 border-amber-600 shadow-2xl tracking-wider select-none font-mono">
-                      <span>{reg}</span>
-                    </div>
+              <div className="p-4 space-y-2">
+                <div>
+                  <span className="inline-block bg-[#F8D053] text-black font-black font-mono tracking-wider text-xs px-2.5 py-1 rounded shadow-sm mb-2">
+                    {v.registration_number}
+                  </span>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h4 className="text-base font-bold text-white truncate">
+                      {[v.car_brand, v.car_model].filter(Boolean).join(" ") || "Saved Vehicle"}
+                    </h4>
+                    {v.manufacture_year && (
+                      <span className="text-xs text-white/50 shrink-0">{v.manufacture_year}</span>
+                    )}
                   </div>
-                </div>
-
-                {/* Card Content & Details */}
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                  <div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="font-extrabold text-base sm:text-lg text-white truncate">
-                        {brand} {model}
-                      </h3>
-                      {year && (
-                        <span className="text-xs font-semibold text-zinc-400 shrink-0">
-                          {year}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-zinc-400 mt-1">
-                      Registered in your MMC Garage
-                    </p>
-                  </div>
-
-                  {/* Action buttons */}
-                  <div className="pt-3 border-t border-white/5 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditModal(car)}
-                        title="Edit Vehicle Details"
-                        className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white hover:border-[#E8AF66]/40 transition cursor-pointer"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCar(car.id)}
-                        disabled={isDeleting}
-                        title="Remove Vehicle"
-                        className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-red-400 hover:border-red-500/40 transition cursor-pointer disabled:opacity-50"
-                      >
-                        {isDeleting ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-red-400" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                    </div>
-
-                    <Link
-                      href={`/services/valet-wash?reg=${encodeURIComponent(reg)}`}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#E8AF66]/15 hover:bg-[#E8AF66]/25 border border-[#E8AF66]/30 text-[#E8AF66] text-xs font-bold transition cursor-pointer"
-                    >
-                      <span>Book Care</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
+                  <p className="text-[11px] text-white/45 mt-0.5">Registered in your MMC Garage</p>
                 </div>
               </div>
-            );
-          })}
+
+              <div className="px-4 py-3 border-t border-white/5 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => openEditModal(v)}
+                  className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-white/70 hover:text-white transition cursor-pointer"
+                  title="Edit Vehicle"
+                >
+                  <Pencil size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(v.id)}
+                  className="w-8 h-8 rounded-lg bg-white/5 hover:bg-red-500/15 border border-white/10 hover:border-red-500/30 flex items-center justify-center text-white/70 hover:text-red-400 transition cursor-pointer"
+                  title="Delete Vehicle"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Add / Edit Vehicle Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-lg bg-[#14100c] border border-[#33271d] rounded-3xl p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto space-y-5">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-white/10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#E8AF66]/15 border border-[#E8AF66]/30 flex items-center justify-center text-[#E8AF66]">
-                  <Car className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base sm:text-lg text-white">
-                    {editingCar ? "Edit Vehicle" : "Add Vehicle to Garage"}
-                  </h3>
-                  <p className="text-[11px] text-zinc-400">
-                    Enter your vehicle specifications and photos
-                  </p>
-                </div>
-              </div>
+      {/* Add / Edit Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#33271d] bg-[#14100c] p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white">
+                {editingVehicle ? "Edit Vehicle" : "Add Vehicle"}
+              </h3>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+                onClick={() => setShowModal(false)}
+                className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X size={15} />
               </button>
             </div>
 
-            {/* Modal Form */}
-            <form onSubmit={handleSubmitCar} className="space-y-4">
-              {/* Row 1: Brand & Model */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                    Car Brand <span className="text-[#E8AF66]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={carBrand}
-                    onChange={(e) => setCarBrand(e.target.value)}
-                    placeholder="e.g. Toyota, BMW, Audi"
-                    className="w-full bg-[#1b1510] border border-zinc-800 focus:border-[#E8AF66] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none transition"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                    Car Model <span className="text-[#E8AF66]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={carModel}
-                    onChange={(e) => setCarModel(e.target.value)}
-                    placeholder="e.g. Camry, 3 Series, C-Class"
-                    className="w-full bg-[#1b1510] border border-zinc-800 focus:border-[#E8AF66] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none transition"
-                  />
-                </div>
-              </div>
-
-              {/* Row 2: Manufacture Year & Reg Number */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                    Manufacture Year
-                  </label>
-                  <input
-                    type="number"
-                    min="1980"
-                    max="2030"
-                    value={manufactureYear}
-                    onChange={(e) => setManufactureYear(e.target.value)}
-                    placeholder="e.g. 2022"
-                    className="w-full bg-[#1b1510] border border-zinc-800 focus:border-[#E8AF66] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none transition"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                    Registration Number <span className="text-[#E8AF66]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={registrationNumber}
-                    onChange={(e) => setRegistrationNumber(e.target.value)}
-                    placeholder="e.g. ABC-1234 or LK71 ABC"
-                    className="w-full bg-[#1b1510] border border-zinc-800 focus:border-[#E8AF66] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-zinc-500 uppercase font-mono tracking-wider focus:outline-none transition"
-                  />
-                </div>
-              </div>
-
-              {/* Row 3: Photo Uploads */}
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-zinc-300">
-                  Vehicle Photos (Optional)
+            <form onSubmit={handleSave} className="space-y-3">
+              <div>
+                <label className="text-[11px] font-semibold text-white/60 uppercase block mb-1">
+                  Registration Number
                 </label>
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-zinc-800 hover:border-[#E8AF66]/60 rounded-2xl p-5 text-center cursor-pointer transition bg-[#1b1510]/50 space-y-1.5"
-                >
-                  <Upload className="w-6 h-6 text-[#E8AF66] mx-auto" />
-                  <p className="text-xs font-medium text-white">
-                    Click to upload vehicle pictures
-                  </p>
-                  <p className="text-[11px] text-zinc-500">
-                    PNG, JPG, WEBP up to 10MB each
-                  </p>
+                <input
+                  required
+                  type="text"
+                  value={form.registration_number}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, registration_number: e.target.value.toUpperCase() }))
+                  }
+                  placeholder="e.g. WA74 VDD"
+                  className="w-full h-10 rounded-xl border border-[#33271d] bg-[#0c0a08] px-3 text-xs text-white uppercase font-mono outline-none focus:border-[#FAD293]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-white/60 uppercase block mb-1">
+                    Car Brand
+                  </label>
                   <input
-                    ref={fileInputRef}
+                    required
+                    type="text"
+                    value={form.car_brand}
+                    onChange={(e) => setForm((p) => ({ ...p, car_brand: e.target.value }))}
+                    placeholder="e.g. BMW"
+                    className="w-full h-10 rounded-xl border border-[#33271d] bg-[#0c0a08] px-3 text-xs text-white outline-none focus:border-[#FAD293]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-white/60 uppercase block mb-1">
+                    Model
+                  </label>
+                  <input
+                    type="text"
+                    value={form.car_model}
+                    onChange={(e) => setForm((p) => ({ ...p, car_model: e.target.value }))}
+                    placeholder="e.g. X1"
+                    className="w-full h-10 rounded-xl border border-[#33271d] bg-[#0c0a08] px-3 text-xs text-white outline-none focus:border-[#FAD293]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-white/60 uppercase block mb-1">
+                  Year (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={form.manufacture_year}
+                  onChange={(e) => setForm((p) => ({ ...p, manufacture_year: e.target.value }))}
+                  placeholder="e.g. 2024"
+                  className="w-full h-10 rounded-xl border border-[#33271d] bg-[#0c0a08] px-3 text-xs text-white outline-none focus:border-[#FAD293]"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-white/60 uppercase block mb-1">
+                  Vehicle Photo (Optional)
+                </label>
+                <label className="relative flex flex-col items-center justify-center w-full h-28 rounded-xl border border-dashed border-[#33271d] hover:border-[#FAD293]/50 bg-[#0c0a08] cursor-pointer overflow-hidden transition">
+                  {carImagePreview ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={carImagePreview}
+                        alt="Vehicle preview"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/75 text-[10px] font-semibold text-[#FAD293] border border-[#FAD293]/30">
+                        Change Photo
+                      </span>
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1.5 text-white/50">
+                      <Upload size={18} className="text-[#FAD293]" />
+                      <span className="text-xs font-medium">Upload Car Photo</span>
+                      <span className="text-[10px] text-white/35">JPG, JPEG, PNG, GIF</span>
+                    </div>
+                  )}
+                  <input
                     type="file"
-                    multiple
-                    accept="image/*"
+                    accept=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif"
                     onChange={handleImageChange}
                     className="hidden"
                   />
-                </div>
-
-                {/* Previews */}
-                {imagePreviews.length > 0 && (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-2">
-                    {imagePreviews.map((url, i) => (
-                      <div
-                        key={i}
-                        className="relative aspect-video rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900 group"
-                      >
-                        <img src={url} alt="Car preview" className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoveImage(i);
-                          }}
-                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 hover:bg-red-600 text-white flex items-center justify-center transition"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                </label>
               </div>
 
-              {/* Action Buttons */}
-              <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-zinc-800 text-zinc-400 hover:text-white text-xs font-semibold transition cursor-pointer"
+                  onClick={() => setShowModal(false)}
+                  className="px-4 py-2 rounded-xl border border-white/10 text-xs text-white/70 hover:text-white cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-black bg-gradient-to-r from-[#FFF0D4] via-[#FAD293] to-[#CEA46B] shadow-lg shadow-[#FAD293]/15 hover:shadow-[#FAD293]/35 transition cursor-pointer disabled:opacity-50"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#FAD293] to-[#CEA46B] text-black font-bold text-xs cursor-pointer disabled:opacity-60"
                 >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Saving...</span>
-                    </>
-                  ) : (
-                    <span>{editingCar ? "Save Changes" : "Register Vehicle"}</span>
-                  )}
+                  {saving ? "Saving..." : "Save Vehicle"}
                 </button>
               </div>
             </form>

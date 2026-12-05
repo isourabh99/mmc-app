@@ -2131,11 +2131,10 @@ export async function fetchAllCustomerBookings(
     });
     const content = res.data?.content;
     const items = extractBookingsFromContent(content);
-    console.log(`[Bookings] booking_status=all: found ${items.length} items`);
     items.forEach((item) => addToMap(enrichBookingItemWithAddress(item)));
     if (items.length > 0) gotResults = true;
-  } catch (err: any) {
-    console.warn("[Bookings] booking_status=all failed:", err?.response?.status || err?.message);
+  } catch {
+    // Fallback to individual statuses below
   }
 
   // Strategy 2: If "all" returned nothing, try individual statuses as fallback
@@ -2148,31 +2147,16 @@ export async function fetchAllCustomerBookings(
         });
         const content = res.data?.content;
         const items = extractBookingsFromContent(content);
-        console.log(`[Bookings] status=${status}: found ${items.length} items`);
         items.forEach((item) => addToMap(enrichBookingItemWithAddress(item)));
       } catch (err: any) {
-        console.warn(`[Bookings] status=${status} fetch failed:`, err?.response?.status || err?.message);
         if (err?.response?.status === 429) {
-          console.warn("[Bookings] Rate limited, stopping individual status fetches");
           break;
         }
       }
     }
   }
 
-  // Also try car bookings (chauffeur) if supported
-  try {
-    const resCar = await apiClient
-      .get("/customer/booking", {
-        params: { limit: baseParams.limit || 50, offset: baseParams.offset || 1, booking_type: "car" },
-      })
-      .catch(() => null);
-    if (resCar?.data?.content) {
-      const carItems = extractBookingsFromContent(resCar.data.content);
-      console.log(`[Bookings] car bookings: found ${carItems.length} items`);
-      carItems.forEach((item) => addToMap(enrichBookingItemWithAddress(item), "chauffeur"));
-    }
-  } catch {}
+  // Car bookings are already included in the booking_status=all query above
 
   // Query single booking details (/customer/booking/{id}) for any items missing service address
   const itemsNeedingDetails = Array.from(unifiedMap.values()).filter(
@@ -2206,8 +2190,8 @@ export async function fetchAllCustomerBookings(
               });
             }
           }
-        } catch (detailErr) {
-          console.warn(`[Bookings] Fetch detail for ${b.id} failed:`, detailErr);
+        } catch {
+          // Ignore single booking detail fetch failure
         }
       })
     );
@@ -2411,7 +2395,6 @@ export async function fetchAllCustomerBookings(
     return String(b.id || "").localeCompare(String(a.id || ""), undefined, { numeric: true });
   });
 
-  console.log("[Bookings] Total unique bookings:", allList.length, allList.map(b => `${b.id}(${b.status}, £${b.totalAmount})`));
   return allList;
 }
 

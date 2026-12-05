@@ -110,30 +110,15 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor with automatic retry on 429 Too Many Requests
+// Response interceptor with friendly message on 429 Too Many Requests (no retry storm)
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const config = error.config;
-
-    // Handle 429 Rate Limiting with automatic backoff retry (up to 3 attempts)
-    if (error?.response?.status === 429 && config) {
-      config._retry429Count = (config._retry429Count || 0) + 1;
-      if (config._retry429Count <= 3) {
-        const retryAfterHeader = error.response.headers?.["retry-after"];
-        const delayMs = retryAfterHeader
-          ? Math.min(parseInt(retryAfterHeader, 10) * 1000, 3000)
-          : config._retry429Count * 1200;
-
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-        return apiClient(config);
-      }
-    }
-
-    // Friendly message for 429 if retry also failed
     if (error?.response?.status === 429) {
       if (error.response.data && typeof error.response.data === "object") {
-        error.response.data.message = error.response.data.message || "Too many requests sent. Please wait a few moments and try again.";
+        error.response.data.message =
+          error.response.data.message ||
+          "Too many requests sent. Please wait a few moments and try again.";
       }
     }
 

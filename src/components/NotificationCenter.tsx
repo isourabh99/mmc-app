@@ -127,19 +127,17 @@ export default function NotificationCenter({
     window.addEventListener("mmc-bookings-updated", handleUpdate);
     window.addEventListener("storage", handleUpdate);
     window.addEventListener("auth-change", handleUpdate);
-    window.addEventListener("focus", handleUpdate);
 
-    // Auto refresh every 60 seconds
+    // Auto refresh every 2 minutes
     const interval = setInterval(() => {
       loadNotifications(false);
-    }, 60000);
+    }, 120000);
 
     return () => {
       window.removeEventListener("mmc-notifications-updated", handleUpdate);
       window.removeEventListener("mmc-bookings-updated", handleUpdate);
       window.removeEventListener("storage", handleUpdate);
       window.removeEventListener("auth-change", handleUpdate);
-      window.removeEventListener("focus", handleUpdate);
       clearInterval(interval);
     };
   }, [checkAuth, loadNotifications]);
@@ -239,9 +237,20 @@ export default function NotificationCenter({
     setIsOpen(false);
     if (onCloseMobileMenu) onCloseMobileMenu();
 
-    // If Provider Estimate -> redirect to Provider Estimates tab
+    // If Provider Estimate -> redirect directly to Estimate detail page (or /estimate)
     if (item.actionType === "estimate" || item.category === "estimate" || item.targetUrl?.includes("tab=estimates")) {
-      router.push(item.targetUrl || "/account?tab=estimates");
+      const tokenOrId =
+        item.raw?.link_token ||
+        item.raw?.estimate_token ||
+        item.raw?.id ||
+        item.bookingId;
+      if (item.targetUrl && item.targetUrl.startsWith("/estimate")) {
+        router.push(item.targetUrl);
+      } else if (tokenOrId) {
+        router.push(`/estimate/${encodeURIComponent(String(tokenOrId))}`);
+      } else {
+        router.push("/estimate");
+      }
       return;
     }
 
@@ -256,8 +265,14 @@ export default function NotificationCenter({
       return;
     }
 
-    if (item.targetUrl && !item.targetUrl.includes("bookingId=")) {
+    // Direct navigation to booking or target page (including bookingId=...)
+    if (item.targetUrl) {
       router.push(item.targetUrl);
+      return;
+    }
+
+    if (item.bookingId) {
+      router.push(`/account?tab=bookings&bookingId=${encodeURIComponent(String(item.bookingId))}`);
       return;
     }
 

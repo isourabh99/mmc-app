@@ -1,5 +1,7 @@
 "use client";
 
+import { ExistingVehicleSelector } from "@/components/common/ExistingVehicleSelector";
+
 import { useState, useRef, useEffect, useMemo, MouseEvent, TouchEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -525,23 +527,8 @@ export default function ModificationPage() {
                 "success"
             );
 
-            // Refresh quotation posts list
-            await refreshQuotationRequests();
-
-            // Transition directly to Quotes & Live Offers page
-            if (newPostId) {
-                navigateToView("quotes");
-                handleCheckBids({
-                    id: newPostId,
-                    car_registration_number: formData.carReg || regNo.trim() || "BD51 SMR",
-                    car_model: formData.carModel || "Custom Vehicle",
-                    booking_schedule: scheduleStr,
-                    bids_count: 0,
-                    service_description: formData.damageDesc || formData.serviceDesc || "Vehicle modification quote",
-                } as CustomerQuotationPostItem);
-            } else {
-                navigateToView("quotes");
-            }
+            // Redirect directly to unified My Quotes screen
+            router.push("/account?tab=quotes");
         } catch (err: any) {
             console.error("Multi quote request failed:", err);
             showToast(
@@ -1601,6 +1588,13 @@ export default function ModificationPage() {
                                             </div>
                                         </div>
 
+
+                                        <ExistingVehicleSelector
+                                            currentReg={regNo}
+                                            onSelectVehicle={(v) => {
+                                                setRegNo(v.reg);
+                                            }}
+                                        />
 
                                         {/* Row 2: Car Registration No & Year */}
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

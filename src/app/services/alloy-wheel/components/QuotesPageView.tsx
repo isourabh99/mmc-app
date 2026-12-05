@@ -43,6 +43,21 @@ interface QuotesPageViewProps {
     copiedId?: string | null;
 }
 
+const formatServiceSummary = (desc?: string | null, fallback = "Alloy Wheel Refurbishment") => {
+    const raw = String(desc || "").trim();
+    if (!raw) return fallback;
+    if (!raw.toLowerCase().includes("damage assessment:")) return raw;
+
+    const pick = (regex: RegExp) => raw.match(regex)?.[1]?.trim() || "";
+    const parts = [
+        pick(/What type of damage\??[^:]*:\s*([^•\n]+)/i),
+        pick(/What is the panel material\??[^:]*:\s*([^•\n]+)/i),
+        pick(/Is the paint metallic[^:]*:\s*([^•\n]+)/i),
+    ].filter(Boolean);
+
+    return parts.length > 0 ? parts.join(" • ") : fallback;
+};
+
 export default function QuotesPageView({
     quotationRequests,
     loadingRequests,
@@ -236,8 +251,8 @@ export default function QuotesPageView({
                                 </div>
                             )}
                             {selectedPostForBids.service_description && (
-                                <p className="text-xs text-zinc-400 italic">
-                                    &ldquo;{selectedPostForBids.service_description}&rdquo;
+                                <p className="text-xs text-zinc-400">
+                                    {formatServiceSummary(selectedPostForBids.service_description, selectedPostForBids.damage_description || "Service Request")}
                                 </p>
                             )}
                         </div>
@@ -437,17 +452,38 @@ export default function QuotesPageView({
                                         </div>
 
                                         <div>
-                                            {hasBids ? (
-                                                <span className="inline-flex items-center gap-1.5 text-xs font-black text-zinc-950 bg-gradient-to-r from-[#F6D089] to-[#D5A054] px-3.5 py-1 rounded-full shadow-md shadow-[#D5A054]/25 uppercase tracking-wider animate-pulse">
-                                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                                    <span>{item.bids_count} Offer{item.bids_count === 1 ? "" : "s"} Received</span>
-                                                </span>
-                                            ) : (
+                                            {(() => {
+                                                const st = String((item as any).status || (item as any).booking_status || "").toLowerCase();
+                                                const isBooked =
+                                                    st === "booked" ||
+                                                    st === "accepted" ||
+                                                    st === "confirmed" ||
+                                                    st === "completed" ||
+                                                    (item as any).is_booked === 1 ||
+                                                    (item as any).is_booked === true ||
+                                                    Boolean((item as any).booking_id) ||
+                                                    Boolean((item as any).booking);
+
+                                                if (isBooked) {
+                                                    return (
+                                                        <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3.5 py-1 rounded-full uppercase tracking-wider">
+                                                            <CheckCircle2 className="w-3.5 h-3.5" />
+                                                            <span>Booked</span>
+                                                        </span>
+                                                    );
+                                                }
+                                                return hasBids ? (
+                                                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-zinc-950 bg-gradient-to-r from-[#F6D089] to-[#D5A054] px-3.5 py-1 rounded-full shadow-md shadow-[#D5A054]/25 uppercase tracking-wider animate-pulse">
+                                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                                        <span>{item.bids_count} Offer{item.bids_count === 1 ? "" : "s"} Received</span>
+                                                    </span>
+                                                ) : (
                                                 <span className="inline-flex items-center gap-1.5 text-xs text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20 font-bold uppercase tracking-wider">
                                                     <Clock3 className="w-3.5 h-3.5" />
                                                     <span>Awaiting Bids</span>
                                                 </span>
-                                            )}
+                                                );
+                                            })()}
                                         </div>
                                     </div>
 
@@ -456,7 +492,7 @@ export default function QuotesPageView({
                                         <div className="bg-[#191A1E] rounded-2xl p-3 border border-zinc-800/80 space-y-0.5">
                                             <div className="text-zinc-500 uppercase font-bold text-[10px]">Service Request</div>
                                             <div className="text-zinc-200 font-semibold truncate">
-                                                {item.service_description || "Alloy Wheel Refurbishment"}
+                                                {formatServiceSummary(item.service_description, item.damage_description || "Alloy Wheel Refurbishment")}
                                             </div>
                                         </div>
                                         <div className="bg-[#191A1E] rounded-2xl p-3 border border-zinc-800/80 space-y-0.5">

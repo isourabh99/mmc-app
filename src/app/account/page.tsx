@@ -103,7 +103,6 @@ function AccountContent() {
       const realOnly = (data || []).filter(
         (b) => !isFakeDummyId(b.id) && !isFakeDummyId(b.rawId)
       );
-      console.log("[BookingsTab] Fetched real bookings count:", realOnly.length);
       setBookings(realOnly);
     } catch (err: any) {
       console.error("[BookingsTab] Failed to load customer bookings:", err?.response?.status, err?.response?.data || err?.message);

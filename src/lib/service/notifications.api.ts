@@ -84,13 +84,23 @@ function saveSeenPushIds(ids: Set<string>) {
 /**
  * Format relative time (e.g., "5 mins ago", "Yesterday", "25 Sep")
  */
+function parseNotifTimestamp(dateString?: string): number {
+  if (!dateString) return 0;
+  const raw = String(dateString).trim();
+  // Normalize MySQL "YYYY-MM-DD HH:mm:ss" without timezone to UTC
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)
+    ? `${raw.replace(" ", "T")}Z`
+    : raw;
+  const ms = new Date(normalized).getTime();
+  return isNaN(ms) ? 0 : ms;
+}
+
 function formatTimeAgo(dateString: string): string {
   try {
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return "Recently";
+    const ms = parseNotifTimestamp(dateString);
+    if (!ms) return "Recently";
 
-    const now = new Date();
-    const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
+    const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
 
     if (diffSec < 60) return "Just now";
     if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
@@ -98,7 +108,7 @@ function formatTimeAgo(dateString: string): string {
     if (diffSec < 172800) return "Yesterday";
     if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
 
-    return date.toLocaleDateString("en-GB", {
+    return new Date(ms).toLocaleDateString("en-GB", {
       day: "numeric",
       month: "short",
     });
@@ -427,8 +437,8 @@ export function normalizeUnifiedBookingNotification(
     scheduleTime: sched,
     serviceLocation: b.serviceAddress || b.pickupLocation || (b.city ? `${b.city}, UK` : undefined),
     vehicleInfo: vehicleText || undefined,
-    createdAt: b.createdAt || new Date().toISOString(),
-    timeAgo: formatTimeAgo(b.createdAt),
+    createdAt: b.raw?.updated_at || b.raw?.created_at || b.createdAt || new Date().toISOString(),
+    timeAgo: formatTimeAgo(b.raw?.updated_at || b.raw?.created_at || b.createdAt),
     read: readIds.has(id) || readIds.has(String(readableId)) || readIds.has(String(b.id)),
     targetUrl: `/account?tab=bookings&bookingId=${encodeURIComponent(String(readableId))}`,
     image: b.image || null,
@@ -1481,7 +1491,7 @@ export async function fetchBookingNotifications(forceRefresh = false): Promise<{
   }
 
   const now = Date.now();
-  if (!forceRefresh && cachedNotifsResult && now - lastNotifsFetchTime < 20000) {
+  if (!forceRefresh && cachedNotifsResult && now - lastNotifsFetchTime < 60000) {
     return cachedNotifsResult;
   }
 
@@ -1668,17 +1678,13 @@ async function doFetchBookingNotifications(forceRefresh: boolean = false): Promi
     };
 
     const currentZone = getStoredZoneId();
-    const [quoteRes1, quoteRes2] = await Promise.all([
-      apiClient.get("/customer/post", {
+    const quoteRes1 = await apiClient
+      .get("/customer/post", {
         params: { limit: 20, offset: 1 },
         headers: { zoneid: currentZone },
         timeout: 8000,
-      }).catch(() => null),
-      apiClient.get("/customer/post", {
-        params: { limit: 20, offset: 1 },
-        timeout: 8000,
-      }).catch(() => null),
-    ]);
+      })
+      .catch(() => null);
 
     const postMap = new Map<string, any>();
     const processQuoteRes = (res: any) => {
@@ -1692,7 +1698,6 @@ async function doFetchBookingNotifications(forceRefresh: boolean = false): Promi
       }
     };
     processQuoteRes(quoteRes1);
-    processQuoteRes(quoteRes2);
 
     // Also include saved quote post IDs for this user if not already fetched
     userSavedQuoteIds.forEach((id: string) => {
@@ -1706,8 +1711,10 @@ async function doFetchBookingNotifications(forceRefresh: boolean = false): Promi
       isLive = true;
     }
 
-    // For active quote posts belonging strictly to this user, fetch actual provider bids
-    const postsToCheck = rawQuotePosts.slice(0, 20);
+    // For active quote posts with bids, fetch actual provider bids
+    const postsToCheck = rawQuotePosts
+      .filter((p: any) => Number(p?.bids_count || 0) > 0)
+      .slice(0, 20);
     const bidsResponses = await Promise.all(
       postsToCheck.map((p: any) =>
         apiClient
@@ -1966,9 +1973,7 @@ async function doFetchBookingNotifications(forceRefresh: boolean = false): Promi
 
   // Sort by date newest first
   finalNotifications.sort((a, b) => {
-    const timeA = new Date(a.createdAt).getTime() || 0;
-    const timeB = new Date(b.createdAt).getTime() || 0;
-    return timeB - timeA;
+    return parseNotifTimestamp(b.createdAt) - parseNotifTimestamp(a.createdAt);
   });
 
   const unreadCount = finalNotifications.filter((n) => !n.read).length;

@@ -94,34 +94,6 @@ export const CarHireMobileDrawer: React.FC<CarHireMobileDrawerProps> = ({
           </div>
         </div>
 
-        {/* 1. Category Selection */}
-        {categories.length > 0 && (
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-white/70 flex items-center gap-1.5">
-              <Layers size={13} className="text-[#FAD293]" />
-              <span>Category</span>
-            </label>
-            <div className="grid grid-cols-2 gap-1.5">
-              {categories.map((cat) => {
-                const isSelected = selectedCategoryId === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => onSelectCategory(cat.id)}
-                    className={`p-2 rounded-xl text-xs font-medium text-left truncate transition border ${isSelected
-                        ? "bg-[#FAD293] text-black border-[#FAD293] font-bold"
-                        : "bg-white/5 text-white/70 border-white/10"
-                      }`}
-                  >
-                    {cat.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {/* 2. Vehicle Types */}
         {carTypes.length > 0 && (
           <div className="space-y-2 pt-3 border-t border-white/8">

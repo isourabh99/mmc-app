@@ -1,5 +1,7 @@
 "use client";
 
+import { ExistingVehicleSelector } from "@/components/common/ExistingVehicleSelector";
+
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -745,16 +747,28 @@ export default function VehicleWashValetPage() {
                       <span className="w-5 h-5 rounded-full bg-white/10 text-white/60 flex items-center justify-center text-[10px] font-bold">3</span>
                     </div>
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-black text-white">
-                    Get Instant Quote
-                  </h2>
-                  <p className="text-xs sm:text-sm text-white/60">
-                    Fill the details below to receive your wash and valet quotation from verified detailers.
-                  </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 className="text-xl sm:text-2xl font-black text-white">
+                        Get Instant Quote
+                      </h2>
+                      <p className="text-xs sm:text-sm text-white/60">
+                        Fill the details below to receive your wash and valet quotation from verified detailers.
+                      </p>
+                    </div>
+                    <ExistingVehicleSelector
+                      currentReg={carReg}
+                      onSelectVehicle={(v) => {
+                        setCarReg(v.reg);
+                        setCarModel(v.label);
+                      }}
+                    />
+                  </div>
                 </div>
 
                 {/* ─── 1. Location & Vehicle Inputs ─── */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
                   {/* Location Picker Pop-up Button */}
                   <div className="space-y-1.5 sm:col-span-2">
                     <label className="text-[11px] font-bold uppercase tracking-wider text-white/80 flex items-center justify-between">

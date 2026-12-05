@@ -74,38 +74,6 @@ export const CarHireSidebar: React.FC<CarHireSidebarProps> = ({
         )}
       </div>
 
-      {/* 1. Category Selection */}
-      {categories.length > 0 && (
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-white/70">
-            <Layers size={13} className="text-[#FAD293]" />
-            <span>Categories</span>
-          </div>
-
-          <div className="space-y-1">
-            {categories.map((cat) => {
-              const isSelected = selectedCategoryId === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => onSelectCategory(cat.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition text-left ${isSelected
-                      ? "bg-gradient-to-r from-[#FAD293]/20 to-transparent border border-[#FAD293]/40 text-[#FAD293]"
-                      : "text-white/70 hover:bg-white/5 hover:text-white border border-transparent"
-                    }`}
-                >
-                  <span className="truncate">{cat.name}</span>
-                  {isSelected && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#FAD293] shrink-0" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* 2. Vehicle Types */}
       {carTypes.length > 0 && (
         <div className="space-y-2.5 pt-3 border-t border-white/8">

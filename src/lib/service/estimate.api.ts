@@ -329,8 +329,14 @@ export async function acceptCustomerEstimate(
         const response = await apiClient.post("/customer/estimate/accept", payload);
         const data = response.data;
 
+        const isNoRedirectMethod =
+          method === "wallet_payment" ||
+          method === "cash_after_service" ||
+          method === "cash_on_delivery" ||
+          method === "offline";
+
         const redirectUrl =
-          method === "wallet_payment"
+          isNoRedirectMethod
             ? undefined
             : data?.content?.redirect_url ||
               data?.content?.url ||
